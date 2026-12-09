@@ -22,7 +22,7 @@ Already done:
 
 Still to do, in this order:
 
-1. Step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
+1. Step 2a, then step 2: allow Resend to send as `anthony@famesa.catering`, then turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
 2. Step 4, second half: set the function secrets and the five-minute schedule.
 3. Steps 6 to 8: first sign-in, payment choice, one real test run.
 
@@ -53,13 +53,36 @@ Customers and staff sign in with a one-time code. There are no passwords.
    ```
 
 2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesaready.com`.
-3. **Authentication, Emails, SMTP Settings**: add your own email sender (Resend works for this too). Supabase's built-in sender is for testing only and allows very few emails an hour.
+3. **Authentication, Emails, SMTP Settings**: turn on custom SMTP once step 2a is done. Sender email `anthony@famesa.catering`, sender name `FAMESA Ready`, host `smtp.resend.com`, port `465`, username `resend`, password: your Resend API key. Supabase's built-in sender is for testing only and allows very few emails an hour.
 
 Staff are the addresses in the `staff` table. `anthony@famesa.catering` is added by the setup files. To add another:
 
 ```sql
 insert into staff(email, name) values ('name@example.com', 'Name');
 ```
+
+### 2a. Let Resend send as anthony@famesa.catering
+
+Sign-in codes and customer emails go out through Resend, sent as `anthony@famesa.catering`. Resend has to be allowed to send for the `famesa.catering` domain. This adds three records to that domain and changes none of the existing ones.
+
+1. Create a Resend account and add the domain `famesa.catering` (**Domains, Add domain**). Resend shows three records.
+2. In GoDaddy, open **famesa.catering, DNS** and **add** those three records exactly as Resend shows them. They normally look like this:
+
+   | Type | Name | Value |
+   |---|---|---|
+   | MX | `send` | Resend's bounce server, priority 10 |
+   | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+   | TXT | `resend._domainkey` | a long signing key unique to your Resend account |
+
+3. **Do not edit or delete anything already there.** These records must stay exactly as they are, or the mailbox stops working:
+   - MX `@` → `famesa-catering.mail.protection.outlook.com` (your Microsoft 365 mailbox)
+   - TXT `@` → `v=spf1 include:spf.em.secureserver.net include:secureserver.net -all`
+   - TXT `@` → `NETORG18414332.onmicrosoft.com`
+   - TXT `_dmarc` → `v=DMARC1; p=none; ...`
+
+   The new MX record is on the name `send` only. It handles bounce notices for that sub-address and is not a mailbox.
+4. Back in Resend, press **Verify**. It can take from a few minutes to a few hours.
+5. Create a Resend API key. It is used twice: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in step 4.
 
 ## 3. Connect the website (done)
 
@@ -92,7 +115,7 @@ supabase functions deploy payment-webhook --no-verify-jwt
 supabase functions deploy send-emails --no-verify-jwt
 ```
 
-Then set the secrets the README lists: `SITE_URL`, `SITE_ORIGIN`, `CRON_SECRET`, and when you are ready `RESEND_API_KEY`, `EMAIL_FROM`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`.
+Then set the secrets the README lists: `SITE_URL`, `SITE_ORIGIN`, `CRON_SECRET`, and when you are ready `RESEND_API_KEY`, `EMAIL_FROM`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Set `EMAIL_FROM` to `FAMESA Ready <anthony@famesa.catering>` (it works once step 2a is verified). Replies go to the support email in Admin, Settings, which is the same address.
 
 Schedule `send-emails` every five minutes (the SQL snippet is in the README). It opens and closes order windows on time, sends the reminders and unlocks credits.
 
@@ -102,11 +125,7 @@ The live site is https://famesaready.com (the Netlify address https://famesaread
 
 The domain `famesaready.com` is connected in Netlify (**Domain management**) and **Admin, Settings, Brand, site_url** is already set to `https://famesaready.com`, so links in emails and on labels use it. Use the same address for the Supabase **Site URL** (step 2) and, if you set them, the `SITE_URL` and `SITE_ORIGIN` secrets (step 4).
 
-**Email on famesaready.com.** As of 9 December 2026 the domain has no mail records (no MX record), so an address ending in `@famesaready.com` cannot receive mail yet. The contact address on the site, on labels and for staff sign-in is still `anthony@famesa.catering`. To move to a `@famesaready.com` address:
-
-1. Create the mailbox with an email provider and add the MX records it gives you in Netlify, **Domain management, DNS records** (the domain's DNS is hosted by Netlify).
-2. For sending (step 4, `EMAIL_FROM`), verify `famesaready.com` in Resend and add the records it gives you in the same place.
-3. Change the address in **Admin, Settings** (Brand `support_email`, Label `contact`) and add it as staff (the SQL in step 2 above), then remove the old staff address once you have signed in with the new one.
+**Email.** One address is used for everything: `anthony@famesa.catering`. It is the contact address on the site and on labels, the staff sign-in, the address customer emails are sent from, and where replies arrive. `famesaready.com` has no mailbox and needs no mail records. Step 2a below sets up the sending.
 
 Without GitHub, the site can also be uploaded by hand: drag the `site` folder (the one with `index.html` directly inside it) onto app.netlify.com/drop.
 
