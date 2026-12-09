@@ -22,11 +22,11 @@ Already done:
 
 Still to do, in this order:
 
-1. Step 2a, then step 2: allow Resend to send as `anthony@famesa.catering`, then turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
+1. Step 2a (DNS records are in; wait for Resend to show the domain verified and create an API key), then step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
 2. Step 4, second half: set the function secrets and the five-minute schedule.
 3. Steps 6 to 8: first sign-in, payment choice, one real test run.
 
-No email account or payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until an email key is added.
+A Resend account exists with `famesa.catering` added (step 2a). No payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until the Resend key is added.
 
 To change the site from now on: merge the change into `main` on GitHub. Netlify rebuilds the live site by itself, usually within a minute.
 
@@ -63,26 +63,30 @@ insert into staff(email, name) values ('name@example.com', 'Name');
 
 ### 2a. Let Resend send as anthony@famesa.catering
 
-Sign-in codes and customer emails go out through Resend, sent as `anthony@famesa.catering`. Resend has to be allowed to send for the `famesa.catering` domain. This adds three records to that domain and changes none of the existing ones.
+Sign-in codes and customer emails go out through Resend, sent as `anthony@famesa.catering`. Resend has to be allowed to send for the `famesa.catering` domain.
 
-1. Create a Resend account and add the domain `famesa.catering` (**Domains, Add domain**). Resend shows three records.
-2. In GoDaddy, open **famesa.catering, DNS** and **add** those three records exactly as Resend shows them. They normally look like this:
+**The DNS part is done (December 9, 2026).** `famesa.catering` was added in Resend (region `us-east-1`, return path `send`) and these three records were added in GoDaddy, **famesa.catering, DNS**. All three were checked from outside and are live:
 
-   | Type | Name | Value |
-   |---|---|---|
-   | MX | `send` | Resend's bounce server, priority 10 |
-   | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
-   | TXT | `resend._domainkey` | a long signing key unique to your Resend account |
+| Type | Name | Value |
+|---|---|---|
+| TXT | `resend._domainkey` | the signing key Resend shows (starts `p=MIGfMA0GCSq`) |
+| CNAME | `send` | `send.forge.rmta.net` |
+| CNAME | `rsend` | `rsend.forge.rmta.net` |
 
-3. **Do not edit or delete anything already there.** These records must stay exactly as they are, or the mailbox stops working:
-   - MX `@` → `famesa-catering.mail.protection.outlook.com` (your Microsoft 365 mailbox)
-   - TXT `@` → `v=spf1 include:spf.em.secureserver.net include:secureserver.net -all`
-   - TXT `@` → `NETORG18414332.onmicrosoft.com`
-   - TXT `_dmarc` → `v=DMARC1; p=none; ...`
+Resend's optional receiving record (an MX on `@`) was **not** added and should stay that way: it would compete with the Microsoft 365 mailbox.
 
-   The new MX record is on the name `send` only. It handles bounce notices for that sub-address and is not a mailbox.
-4. Back in Resend, press **Verify**. It can take from a few minutes to a few hours.
-5. Create a Resend API key. It is used twice: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in step 4.
+These existing records were left alone and must stay exactly as they are, or the mailbox stops working:
+
+- MX `@` → `famesa-catering.mail.protection.outlook.com` (the Microsoft 365 mailbox)
+- TXT `@` → `v=spf1 include:spf.em.secureserver.net include:secureserver.net -all`
+- TXT `@` → `NETORG18414332.onmicrosoft.com`
+- TXT `_dmarc` → `v=DMARC1; p=none; ...`
+- CNAME `autodiscover` → `autodiscover.outlook.com`
+
+Still to do:
+
+1. In Resend, wait until all three records show **Verified** (press **Verify** again if any still says pending; it can take a few hours).
+2. Create a Resend API key. It is used twice: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in step 4.
 
 ## 3. Connect the website (done)
 
