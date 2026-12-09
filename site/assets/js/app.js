@@ -112,7 +112,7 @@
   // Header: the FAMESA Ready logo. Footer (dark background): the text wordmark.
   function logo() {
     return F.h("a", { class: "logo", href: "index.html", "aria-label": "FAMESA Ready home" },
-      F.h("img", { src: ASSETS + "img/famesa-ready-logo.png", alt: "FAMESA Ready", width: 457, height: 162 }));
+      F.h("img", { src: ASSETS + "img/famesa-ready-logo.png", alt: "FAMESA Ready", width: 900, height: 301 }));
   }
   function wordmark() {
     return F.h("a", { class: "wordmark", href: "index.html", "aria-label": "FAMESA Ready home" }, [F.h("b", { text: "FAMESA" }), F.h("span", { text: "READY" })]);

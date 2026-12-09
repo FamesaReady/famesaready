@@ -1,0 +1,13 @@
+# Addresses from the earlier site, sent to the matching page on this one.
+/plans.html             /index.html#plans      301
+/plans                  /index.html#plans      301
+/founding-members.html  /index.html#offer      301
+/founding-members       /index.html#offer      301
+/our-food.html          /menu.html             301
+/our-food               /menu.html             301
+/faq.html               /how-it-works.html     301
+/faq                    /how-it-works.html     301
+/policies.html          /privacy.html          301
+/policies               /privacy.html          301
+/thank-you.html         /index.html            301
+/thank-you              /index.html            301
