@@ -40,7 +40,7 @@ _tests/                      offline tests and fixtures taken from the real SQL
 | `STRIPE_WEBHOOK_SECRET` | `payment-webhook` | Only when the gateway is `stripe` | The signing secret (`whsec_...`) of the webhook endpoint. Without it every webhook is refused. |
 | `CRON_SECRET` | `send-emails` | Yes | Any long random string. The schedule must send the same value in the `x-cron-secret` header. Without it every call is refused. |
 | `RESEND_API_KEY` | `send-emails` | To send email | Without it nothing is sent and queued emails wait in the queue until it is set. |
-| `EMAIL_FROM` | `send-emails` | To send email | For example `FAMESA Ready <hello@yourdomain.com>`. The domain must be verified in Resend. |
+| `EMAIL_FROM` | `send-emails` | To send email | `FAMESA Ready <anthony@famesa.catering>`. The domain `famesa.catering` must be verified in Resend (docs/SETUP.md, step 2a). |
 | `EMAIL_REPLY_TO` | `send-emails` | Optional | Defaults to the support email in settings. |
 
 Set them with the Supabase CLI:
@@ -54,7 +54,7 @@ supabase secrets set CRON_SECRET=replace-with-a-long-random-string
 ```
 
 ```bash
-supabase secrets set RESEND_API_KEY=re_xxx EMAIL_FROM="FAMESA Ready <hello@yourdomain.com>"
+supabase secrets set RESEND_API_KEY=re_xxx EMAIL_FROM="FAMESA Ready <anthony@famesa.catering>"
 ```
 
 ```bash
