@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin | FAMESA Ready</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+  <script src="../assets/js/vendor/supabase.js" defer></script>
+  <script src="../assets/js/config.js" defer></script>
+  <script src="../assets/js/vendor/qrcode.js" defer></script>
+  <script src="../assets/js/app.js" defer></script>
+  <script src="../assets/js/admin.js" defer></script>
+</head>
+<body class="admin">
+  <div class="admin-shell" id="admin-shell">
+    <header class="admin-header">
+      <div class="wrap">
+        <a class="wordmark" href="../index.html" aria-label="FAMESA Ready site"><b>FAMESA</b><span>READY</span></a>
+        <span class="admin-badge">Admin</span>
+        <span class="admin-header-actions">
+          <a href="../index.html">View site</a>
+          <button type="button" class="link-btn" id="admin-signout" hidden>Sign out</button>
+        </span>
+      </div>
+    </header>
+    <nav class="admin-nav" id="admin-nav" aria-label="Admin sections" hidden></nav>
+    <main class="wrap admin-main" id="admin-main">
+      <p class="muted">Loading...</p>
+    </main>
+  </div>
+  <div id="admin-status" role="status" aria-live="polite"></div>
+  <div id="label-sheet" hidden></div>
+  <noscript><p style="padding:16px">The admin area needs JavaScript.</p></noscript>
+</body>
+</html>

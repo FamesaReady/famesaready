@@ -1,0 +1,93 @@
+// Local stand-in for Supabase so the site can be run and tested on one machine:
+// static files + /rest/v1/rpc (real SQL functions in the local test database)
+// + a stub of email-code sign-in (the code is always 123456) + a stub payment function.
+// It is for development and testing only. Production uses a real Supabase project.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const jwt = require('jsonwebtoken');
+const { rpc, sql, userFor } = require('./lib');
+
+const PORT = Number(process.env.PORT || 8787);
+const SECRET = 'local-test-secret';
+const ROOT = path.join(__dirname, '..', 'site');
+const ORIGIN = `http://localhost:${PORT}`;
+const ANON = jwt.sign({ role: 'anon' }, SECRET);
+let testNow = process.env.TEST_NOW || '';
+const sent = [];   // sign-in codes "sent"
+
+// Serve pages with the same Content-Security-Policy Netlify will send (site/_headers), so tests catch anything it would block.
+const CSP = ((fs.existsSync(path.join(ROOT, '_headers')) ? fs.readFileSync(path.join(ROOT, '_headers'), 'utf8') : '').match(/Content-Security-Policy:\s*(.+)/) || [])[1] || '';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const body = (req) => new Promise((res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { res(b ? JSON.parse(b) : {}); } catch { res({}); } }); });
+const send = (res, status, obj, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', ...headers }); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
+const claimsOf = (req) => { try { return jwt.verify((req.headers.authorization || '').replace(/^Bearer /, ''), SECRET); } catch { return { role: 'anon' }; } };
+async function session(email) {
+  const sub = await userFor(email);
+  const user = { id: sub, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  const access_token = jwt.sign({ sub, email, role: 'authenticated', aud: 'authenticated' }, SECRET, { expiresIn: 3600 });
+  return { access_token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: jwt.sign({ email, r: 1 }, SECRET), user };
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, ORIGIN);
+  const p = url.pathname;
+  try {
+    if (req.method === 'OPTIONS') return send(res, 204);
+    if (p === '/assets/js/config.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript' });
+      return res.end(`window.FAMESA_CONFIG = { SUPABASE_URL: "${ORIGIN}", SUPABASE_KEY: "${ANON}" };`);
+    }
+    if (p.startsWith('/rest/v1/rpc/')) {
+      const c = claimsOf(req);
+      try {
+        const out = await rpc(p.split('/').pop(), await body(req), { role: c.role === 'authenticated' ? 'authenticated' : 'anon', email: c.email, now: testNow, ip: '127.0.0.1' });
+        return send(res, 200, out);
+      } catch (e) {
+        return send(res, e.status || (e.code === '42501' ? 403 : 400), { code: e.code || 'ERR', message: e.message, details: null, hint: null });
+      }
+    }
+    if (p === '/auth/v1/otp') { const b = await body(req); sent.push(b.email); return send(res, 200, {}); }
+    if (p === '/auth/v1/verify') {
+      const b = await body(req);
+      if (b.token !== '123456') return send(res, 403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+      return send(res, 200, await session(b.email.toLowerCase()));
+    }
+    if (p === '/auth/v1/token') {
+      const b = await body(req);
+      try { return send(res, 200, await session(jwt.verify(b.refresh_token, SECRET).email)); } catch { return send(res, 400, { error: 'invalid_grant' }); }
+    }
+    if (p === '/auth/v1/user') { const c = claimsOf(req); return c.sub ? send(res, 200, (await session(c.email)).user) : send(res, 401, { msg: 'no session' }); }
+    if (p === '/auth/v1/logout') return send(res, 204);
+
+    // Stub of the `payments` edge function. "test_card" imitates a hosted card page.
+    if (p === '/functions/v1/payments') {
+      const b = await body(req);
+      const co = await rpc('get_checkout', { p_token: b.token }, { role: 'service_role', now: testNow });
+      if (!co.ok || co.checkout.status !== 'open') return send(res, 400, { error: 'checkout_not_open' });
+      const pay = (await sql(`select value from settings where key = 'payment'`))[0].value;
+      if (pay.gateway === 'manual') return send(res, 200, { mode: 'manual', instructions: pay.manual_instructions });
+      if (pay.gateway === 'test_card') return send(res, 200, { mode: 'redirect', url: `${ORIGIN}/__test/pay?token=${b.token}` });
+      return send(res, 400, { error: 'gateway_not_configured' });
+    }
+    if (p === '/__test/pay') {   // the "hosted payment page": confirms like a webhook, then returns
+      const token = url.searchParams.get('token');
+      const co = await rpc('get_checkout', { p_token: token }, { role: 'service_role', now: testNow });
+      await rpc('confirm_payment', { p_token: token, p_gateway: 'test_card', p_ref: 'test_' + token.slice(0, 8), p_amount_cents: co.checkout.total_cents }, { role: 'service_role', now: testNow });
+      res.writeHead(302, { location: `/checkout.html?token=${token}&paid=1` });
+      return res.end();
+    }
+    if (p === '/__test/now') { testNow = (await body(req)).now || ''; return send(res, 200, { now: testNow }); }
+
+    let file = path.join(ROOT, decodeURIComponent(p === '/' ? '/index.html' : p));
+    if (!file.startsWith(ROOT)) return send(res, 403, {});
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file) && fs.existsSync(file + '.html')) file += '.html';
+    if (!fs.existsSync(file)) { res.writeHead(404, { 'content-type': 'text/html' }); return res.end(fs.existsSync(path.join(ROOT, '404.html')) ? fs.readFileSync(path.join(ROOT, '404.html')) : 'Not found'); }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', ...(CSP ? { 'content-security-policy': CSP } : {}) });
+    fs.createReadStream(file).pipe(res);
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { message: e.message });
+  }
+}).listen(PORT, () => console.log(`FAMESA Ready dev server: ${ORIGIN}  (sign-in code is 123456)`));

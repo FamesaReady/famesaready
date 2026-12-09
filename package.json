@@ -1,0 +1,23 @@
+{
+  "name": "famesa-ready-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "FAMESA Ready: static site (Netlify) + Supabase backend",
+  "scripts": {
+    "db:reset": "node tests/db-reset.js",
+    "dev": "node tests/dev-server.js",
+    "test:db": "node --test tests/db.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "test:admin": "node tests/admin-e2e.js",
+    "test:wording": "node tests/wording.js",
+    "test": "npm run test:db && npm run test:e2e && npm run test:admin",
+    "snapshot": "node tools/snapshot.js",
+    "package": "bash tools/package.sh"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4"
+  }
+}

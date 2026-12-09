@@ -1,0 +1,691 @@
+{
+  "note": "Generated from the SQL migrations and seed. Dish and customer names are fixtures, not menu items.",
+  "site": {
+    "brand": {
+      "name": "FAMESA Ready",
+      "lines": [
+        "Chef-curated weekly meals.",
+        "More time for what matters."
+      ],
+      "teaser": "Coming January 2027",
+      "kitchen": "Arlington Kitchen",
+      "site_url": "",
+      "instagram": "famesa.ready",
+      "positioning": "Winnipeg's premium everyday meals.",
+      "support_email": "anthony@famesa.catering",
+      "family_table_url": ""
+    },
+    "plans": [
+      {
+        "name": "Essential",
+        "slug": "essential",
+        "founding": false,
+        "week_cents": 13200,
+        "meals_per_week": 6,
+        "week_total_cents": 14000,
+        "delivery_fee_cents": 800,
+        "price_per_meal_cents": 2200
+      },
+      {
+        "name": "Weekly Ready",
+        "slug": "weekly-ready",
+        "founding": true,
+        "week_cents": 16000,
+        "meals_per_week": 8,
+        "week_total_cents": 16800,
+        "delivery_fee_cents": 800,
+        "price_per_meal_cents": 2000
+      },
+      {
+        "name": "Lifestyle",
+        "slug": "lifestyle",
+        "founding": false,
+        "week_cents": 21600,
+        "meals_per_week": 12,
+        "week_total_cents": 21600,
+        "delivery_fee_cents": 0,
+        "price_per_meal_cents": 1800
+      }
+    ],
+    "delivery": {
+      "city": "Winnipeg",
+      "fee_cents": 800,
+      "free_over_cents": 20000,
+      "postal_prefixes": [
+        "R2",
+        "R3"
+      ]
+    },
+    "founding": {
+      "cap": 24,
+      "name": "Founding 24",
+      "terms": [
+        {
+          "text": "The first {cap} recurring customers only. After that, the waitlist.",
+          "label": "Who"
+        },
+        {
+          "text": "{plan} only. {meals} meals a week, {week_price} a week, {per_meal} a meal.",
+          "label": "Plan"
+        },
+        {
+          "text": "{weeks} weeks, paid upfront: {upfront} in one payment.",
+          "label": "Commitment"
+        },
+        {
+          "text": "{per_meal} a meal locked for {lock_months} months on {plan}, while you remain a continuous weekly subscriber.",
+          "label": "Price lock"
+        },
+        {
+          "text": "Free delivery for your first month. After that, the standard {delivery_fee} delivery fee applies.",
+          "label": "Delivery"
+        },
+        {
+          "text": "{credit} toward a FAMESA Family Table private dinner for {min_guests} or more guests. Unlocks after {weeks} paid weeks. One per household. Expires {expiry_months} months after it unlocks.",
+          "label": "Private dining credit"
+        },
+        {
+          "text": "Reheat & Storage Guide, DIY Meal Prep Guide and Your First Week Guide: included with your Founding 24, sent within 24 hours of payment.",
+          "label": "Guides"
+        },
+        {
+          "text": "Ends {deadline}, or when all {cap} spots are taken, whichever comes first.",
+          "label": "Deadline"
+        }
+      ],
+      "status": {
+        "cap": 24,
+        "open": false,
+        "reason": "deadline",
+        "deadline": "2026-12-27",
+        "spots_left": 0
+      },
+      "enabled": true,
+      "deadline": "2026-12-27",
+      "headline": "Founding 24 - Your First Month, Handled.",
+      "plan_slug": "weekly-ready",
+      "credit_cents": 25000,
+      "upfront_cents": 64000,
+      "commitment_weeks": 4,
+      "credit_min_guests": 4,
+      "price_lock_months": 12,
+      "credit_unlock_weeks": 4,
+      "free_delivery_weeks": 4,
+      "credit_expiry_months": 6
+    },
+    "schedule": {
+      "timezone": "America/Winnipeg",
+      "open_time": "00:00:00",
+      "close_time": "23:59:59",
+      "delivery_isodow": 2,
+      "open_days_before": 6,
+      "close_days_before": 4
+    },
+    "allergens": [
+      {
+        "key": "eggs",
+        "label": "Eggs"
+      },
+      {
+        "key": "milk",
+        "label": "Milk"
+      },
+      {
+        "key": "mustard",
+        "label": "Mustard"
+      },
+      {
+        "key": "peanuts",
+        "label": "Peanuts"
+      },
+      {
+        "key": "tree_nuts",
+        "label": "Tree nuts"
+      },
+      {
+        "key": "sesame",
+        "label": "Sesame"
+      },
+      {
+        "key": "soy",
+        "label": "Soy"
+      },
+      {
+        "key": "wheat",
+        "label": "Wheat"
+      },
+      {
+        "key": "gluten",
+        "label": "Gluten"
+      },
+      {
+        "key": "fish",
+        "label": "Fish"
+      },
+      {
+        "key": "crustaceans",
+        "label": "Crustaceans"
+      },
+      {
+        "key": "molluscs",
+        "label": "Molluscs"
+      },
+      {
+        "key": "sulphites",
+        "label": "Sulphites"
+      }
+    ],
+    "eat_first": [
+      {
+        "key": "d1_2",
+        "text": "Seafood and salads",
+        "label": "Days 1-2",
+        "last_day": 2
+      },
+      {
+        "key": "d2_4",
+        "text": "Chicken",
+        "label": "Days 2-4",
+        "last_day": 4
+      },
+      {
+        "key": "d3_5",
+        "text": "Heartier dishes",
+        "label": "Days 3-5",
+        "last_day": 5
+      }
+    ],
+    "guarantee": {
+      "text": "If you do not like a meal in your first week, tell us - we replace it. If you decide in week one that FAMESA Ready is not for you, the weeks you have not used stay available to you as credit. In weeks 2-4, a disliked meal is replaced, not refunded.",
+      "title": "First Week Replacement Guarantee"
+    },
+    "menu_month": null,
+    "capacity_open": true,
+    "checkout_open": true
+  },
+  "guides": [
+    {
+      "body": "",
+      "slug": "reheat-storage",
+      "title": "Reheat & Storage Guide",
+      "summary": "How to store and reheat every meal."
+    },
+    {
+      "body": "",
+      "slug": "diy-meal-prep",
+      "title": "DIY Meal Prep Guide",
+      "summary": "The short version."
+    },
+    {
+      "body": "",
+      "slug": "first-week",
+      "title": "Your First Week Guide",
+      "summary": "What to expect from your first delivery."
+    }
+  ],
+  "first_delivery_date": "2027-01-05",
+  "emails": [
+    {
+      "id": "a98ed0c5-1f26-4669-af1f-d839b529c438",
+      "payload": {
+        "checkout": {
+          "name": "Jordan Tester",
+          "plan": {
+            "name": "Weekly Ready",
+            "slug": "weekly-ready",
+            "founding": true,
+            "week_cents": 16000,
+            "meals_per_week": 8,
+            "week_total_cents": 16800,
+            "delivery_fee_cents": 800,
+            "price_per_meal_cents": 2000
+          },
+          "email": "jordan@example.com",
+          "picks": [],
+          "token": "0464d127-ef88-4369-9110-db0f1869f326",
+          "weeks": 4,
+          "status": "paid",
+          "address": {
+            "city": "Winnipeg",
+            "unit": "4",
+            "line1": "100 Main St",
+            "province": "MB",
+            "postal_code": "R3C 1A1"
+          },
+          "gateway": "manual",
+          "currency": "CAD",
+          "is_founding": true,
+          "picks_later": true,
+          "total_cents": 64000,
+          "subtotal_cents": 64000,
+          "founding_number": 1,
+          "hold_expires_at": "2026-12-10T20:16:20.085962+00:00",
+          "delivery_fee_cents": 0,
+          "first_delivery_date": "2027-01-05"
+        }
+      },
+      "template": "payment_confirmation",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "2c683091-8fb0-4401-8574-a64759fc3a55",
+      "payload": {
+        "name": "Jordan Tester"
+      },
+      "template": "guides",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "c78e4fb3-a538-4658-bcc7-93ba981a7809",
+      "payload": {
+        "checkout": {
+          "name": "Sam Example",
+          "plan": {
+            "name": "Essential",
+            "slug": "essential",
+            "founding": false,
+            "week_cents": 13200,
+            "meals_per_week": 6,
+            "week_total_cents": 14000,
+            "delivery_fee_cents": 800,
+            "price_per_meal_cents": 2200
+          },
+          "email": "sam@example.com",
+          "picks": [
+            {
+              "name": "Test dish 1",
+              "dish_id": "5ffbd070-72b5-4f8b-bb77-d5f8df47f29a",
+              "quantity": 4
+            },
+            {
+              "name": "Test dish 5",
+              "dish_id": "c2d731a5-c6df-4975-bc08-670a0f0b7f31",
+              "quantity": 2
+            }
+          ],
+          "token": "d959ea5a-3c4b-4849-a145-9069fcbff6aa",
+          "weeks": 1,
+          "status": "paid",
+          "address": {
+            "city": "Winnipeg",
+            "unit": null,
+            "line1": "22 River Rd",
+            "province": "MB",
+            "postal_code": "R2M 2B2"
+          },
+          "gateway": "manual",
+          "currency": "CAD",
+          "is_founding": false,
+          "picks_later": false,
+          "total_cents": 14000,
+          "subtotal_cents": 13200,
+          "founding_number": null,
+          "hold_expires_at": "2026-12-10T20:16:20.127909+00:00",
+          "delivery_fee_cents": 800,
+          "first_delivery_date": "2027-01-05"
+        }
+      },
+      "template": "payment_confirmation",
+      "to_email": "sam@example.com"
+    },
+    {
+      "id": "cea7d1bf-e2f4-4d46-8840-185b5ca810ea",
+      "payload": {
+        "name": "Sam Example"
+      },
+      "template": "guides",
+      "to_email": "sam@example.com"
+    },
+    {
+      "id": "ed09a6a0-d4c4-47c6-887c-5f99a451e02d",
+      "payload": {
+        "name": "Lee Sample"
+      },
+      "template": "guides",
+      "to_email": "lee@example.com"
+    },
+    {
+      "id": "0b028e38-1d33-4b01-a72d-4a44f137a70a",
+      "payload": {
+        "checkout": {
+          "name": "Lee Sample",
+          "plan": {
+            "name": "Lifestyle",
+            "slug": "lifestyle",
+            "founding": false,
+            "week_cents": 21600,
+            "meals_per_week": 12,
+            "week_total_cents": 21600,
+            "delivery_fee_cents": 0,
+            "price_per_meal_cents": 1800
+          },
+          "email": "lee@example.com",
+          "picks": [
+            {
+              "name": "Test dish 2",
+              "dish_id": "743d9745-ce1b-4e91-8fc1-ec801fdd9753",
+              "quantity": 12
+            }
+          ],
+          "token": "aead89b9-e9a4-4372-8665-93c0bbac9743",
+          "weeks": 1,
+          "status": "paid",
+          "address": {
+            "city": "Winnipeg",
+            "unit": null,
+            "line1": "9 Elm St",
+            "province": "MB",
+            "postal_code": "R3G 0A1"
+          },
+          "gateway": "manual",
+          "currency": "CAD",
+          "is_founding": false,
+          "picks_later": false,
+          "total_cents": 21600,
+          "subtotal_cents": 21600,
+          "founding_number": null,
+          "hold_expires_at": "2026-12-10T20:16:20.135581+00:00",
+          "delivery_fee_cents": 0,
+          "first_delivery_date": "2027-01-05"
+        }
+      },
+      "template": "payment_confirmation",
+      "to_email": "lee@example.com"
+    },
+    {
+      "id": "1f66aac8-5439-4bea-abda-31b2e53aa871",
+      "payload": {
+        "name": "Jordan Tester",
+        "closes_at": "2027-01-02T04:59:59+00:00",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "window_open",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "bfb2237f-b84b-4c5c-a689-d7fd08587de3",
+      "payload": {
+        "name": "Jordan Tester",
+        "closes_at": "2027-01-02T04:59:59+00:00",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "window_closing",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "43eae89f-a114-41b0-addb-dcf4b4e8f77e",
+      "payload": {
+        "name": "Sam Example",
+        "address": {
+          "city": "Winnipeg",
+          "name": "Sam Example",
+          "unit": null,
+          "line1": "22 River Rd",
+          "phone": "2045550102",
+          "province": "MB",
+          "postal_code": "R2M 2B2",
+          "delivery_notes": null
+        },
+        "delivery_date": "2027-01-05"
+      },
+      "template": "delivery_reminder",
+      "to_email": "sam@example.com"
+    },
+    {
+      "id": "54b36695-6294-4048-83a8-7375a9985f6e",
+      "payload": {
+        "name": "Jordan Tester",
+        "address": {
+          "city": "Winnipeg",
+          "name": "Jordan Tester",
+          "unit": "4",
+          "line1": "100 Main St",
+          "phone": "2045550101",
+          "province": "MB",
+          "postal_code": "R3C 1A1",
+          "delivery_notes": "Buzz 12, leave at the door"
+        },
+        "delivery_date": "2027-01-05"
+      },
+      "template": "delivery_reminder",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "eec0a8cf-0a0a-4a6b-9fa4-cea982eb9381",
+      "payload": {
+        "name": "Lee Sample",
+        "address": {
+          "city": "Winnipeg",
+          "name": "Lee Sample",
+          "unit": null,
+          "line1": "9 Elm St",
+          "phone": "2045550103",
+          "province": "MB",
+          "postal_code": "R3G 0A1",
+          "delivery_notes": null
+        },
+        "delivery_date": "2027-01-05"
+      },
+      "template": "delivery_reminder",
+      "to_email": "lee@example.com"
+    },
+    {
+      "id": "2feab817-7dcd-4218-a2f8-af4c4f163af0",
+      "payload": {
+        "name": "Jordan Tester",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "out_for_delivery",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "da3a6167-38f4-4609-bf80-16acb1e28879",
+      "payload": {
+        "name": "Sam Example",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "out_for_delivery",
+      "to_email": "sam@example.com"
+    },
+    {
+      "id": "d4963a47-2dc5-40e5-87ff-cc6e87e66ccc",
+      "payload": {
+        "name": "Lee Sample",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "out_for_delivery",
+      "to_email": "lee@example.com"
+    },
+    {
+      "id": "7e46679a-846c-4e8a-a090-3e285294f33f",
+      "payload": {
+        "name": "Jordan Tester",
+        "delivery_date": "2027-01-05"
+      },
+      "template": "delivered",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "70785d07-9a34-42cc-a862-cd09c93e148f",
+      "payload": {
+        "name": "Sam Example"
+      },
+      "template": "week1_checkin",
+      "to_email": "sam@example.com"
+    },
+    {
+      "id": "042ceaaf-b119-4cd3-9138-f8c79a903c09",
+      "payload": {
+        "name": "Jordan Tester",
+        "closes_at": "2027-01-09T04:59:59+00:00",
+        "delivery_date": "2027-01-12"
+      },
+      "template": "window_open",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "14dfd7e8-6974-4bd1-9ff1-11ebaec9094e",
+      "payload": {
+        "name": "Jordan Tester"
+      },
+      "template": "week1_checkin",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "cc1ae2d6-0f95-42b2-9dfd-5b304f924ce8",
+      "payload": {
+        "name": "Lee Sample"
+      },
+      "template": "week1_checkin",
+      "to_email": "lee@example.com"
+    },
+    {
+      "id": "d690ee19-364b-424e-88fd-ee800c06c958",
+      "payload": {
+        "name": "Jordan Tester",
+        "expires_at": "2027-07-27T13:00:00+00:00",
+        "amount_cents": 25000
+      },
+      "template": "credit_unlocked",
+      "to_email": "jordan@example.com"
+    },
+    {
+      "id": "4b1033e2-d0ff-4247-97d0-2b648b3e244d",
+      "payload": {
+        "name": "Pat Waiting"
+      },
+      "template": "waitlist_spot_open",
+      "to_email": "pat@example.com"
+    }
+  ],
+  "payment": {
+    "gateway": "manual",
+    "hold_minutes": 20,
+    "manual_hold_hours": 24,
+    "manual_instructions": ""
+  },
+  "checkouts": {
+    "weekly-ready": {
+      "name": "Jordan Tester",
+      "plan": {
+        "name": "Weekly Ready",
+        "slug": "weekly-ready",
+        "founding": true,
+        "week_cents": 16000,
+        "meals_per_week": 8,
+        "week_total_cents": 16800,
+        "delivery_fee_cents": 800,
+        "price_per_meal_cents": 2000
+      },
+      "email": "jordan@example.com",
+      "picks": [],
+      "token": "0464d127-ef88-4369-9110-db0f1869f326",
+      "weeks": 4,
+      "status": "paid",
+      "address": {
+        "city": "Winnipeg",
+        "unit": "4",
+        "line1": "100 Main St",
+        "province": "MB",
+        "postal_code": "R3C 1A1"
+      },
+      "gateway": "manual",
+      "currency": "CAD",
+      "is_founding": true,
+      "picks_later": true,
+      "total_cents": 64000,
+      "subtotal_cents": 64000,
+      "founding_number": 1,
+      "hold_expires_at": "2026-12-10T20:16:20.085962+00:00",
+      "delivery_fee_cents": 0,
+      "first_delivery_date": "2027-01-05"
+    },
+    "essential": {
+      "name": "Sam Example",
+      "plan": {
+        "name": "Essential",
+        "slug": "essential",
+        "founding": false,
+        "week_cents": 13200,
+        "meals_per_week": 6,
+        "week_total_cents": 14000,
+        "delivery_fee_cents": 800,
+        "price_per_meal_cents": 2200
+      },
+      "email": "sam@example.com",
+      "picks": [
+        {
+          "name": "Test dish 1",
+          "dish_id": "5ffbd070-72b5-4f8b-bb77-d5f8df47f29a",
+          "quantity": 4
+        },
+        {
+          "name": "Test dish 5",
+          "dish_id": "c2d731a5-c6df-4975-bc08-670a0f0b7f31",
+          "quantity": 2
+        }
+      ],
+      "token": "d959ea5a-3c4b-4849-a145-9069fcbff6aa",
+      "weeks": 1,
+      "status": "paid",
+      "address": {
+        "city": "Winnipeg",
+        "unit": null,
+        "line1": "22 River Rd",
+        "province": "MB",
+        "postal_code": "R2M 2B2"
+      },
+      "gateway": "manual",
+      "currency": "CAD",
+      "is_founding": false,
+      "picks_later": false,
+      "total_cents": 14000,
+      "subtotal_cents": 13200,
+      "founding_number": null,
+      "hold_expires_at": "2026-12-10T20:16:20.127909+00:00",
+      "delivery_fee_cents": 800,
+      "first_delivery_date": "2027-01-05"
+    },
+    "lifestyle": {
+      "name": "Lee Sample",
+      "plan": {
+        "name": "Lifestyle",
+        "slug": "lifestyle",
+        "founding": false,
+        "week_cents": 21600,
+        "meals_per_week": 12,
+        "week_total_cents": 21600,
+        "delivery_fee_cents": 0,
+        "price_per_meal_cents": 1800
+      },
+      "email": "lee@example.com",
+      "picks": [
+        {
+          "name": "Test dish 2",
+          "dish_id": "743d9745-ce1b-4e91-8fc1-ec801fdd9753",
+          "quantity": 12
+        }
+      ],
+      "token": "aead89b9-e9a4-4372-8665-93c0bbac9743",
+      "weeks": 1,
+      "status": "paid",
+      "address": {
+        "city": "Winnipeg",
+        "unit": null,
+        "line1": "9 Elm St",
+        "province": "MB",
+        "postal_code": "R3G 0A1"
+      },
+      "gateway": "manual",
+      "currency": "CAD",
+      "is_founding": false,
+      "picks_later": false,
+      "total_cents": 21600,
+      "subtotal_cents": 21600,
+      "founding_number": null,
+      "hold_expires_at": "2026-12-10T20:16:20.135581+00:00",
+      "delivery_fee_cents": 0,
+      "first_delivery_date": "2027-01-05"
+    }
+  }
+}
