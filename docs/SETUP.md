@@ -13,7 +13,7 @@ The website holds no prices, dates or offer text of its own. It reads them from 
 
 Already done:
 
-- **Website live**: https://famesaready.netlify.app, built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
+- **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`.
 - **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu. The live database was compared with these files and matches.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
@@ -52,7 +52,7 @@ Customers and staff sign in with a one-time code. There are no passwords.
    <p>If you did not ask for it, ignore this email.</p>
    ```
 
-2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesaready.netlify.app` (change it when you add your own domain).
+2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesaready.com`.
 3. **Authentication, Emails, SMTP Settings**: add your own email sender (Resend works for this too). Supabase's built-in sender is for testing only and allows very few emails an hour.
 
 Staff are the addresses in the `staff` table. `anthony@famesa.catering` is added by the setup files. To add another:
@@ -98,9 +98,15 @@ Schedule `send-emails` every five minutes (the SQL snippet is in the README). It
 
 ## 5. The website on Netlify (done)
 
-The live site is https://famesaready.netlify.app. Netlify is linked to the GitHub repository `FamesaReady/famesaready` and publishes the `site` folder from the `main` branch (set in `netlify.toml`). Merging into `main` updates the live site.
+The live site is https://famesaready.com (the Netlify address https://famesaready.netlify.app still works). Netlify is linked to the GitHub repository `FamesaReady/famesaready` and publishes the `site` folder from the `main` branch (set in `netlify.toml`). Merging into `main` updates the live site.
 
-When you add your own domain (Netlify, **Domain management**), put the new address in three places: Supabase **Site URL** (step 2), the `SITE_URL` and `SITE_ORIGIN` secrets (step 4), and **Admin, Settings, Brand, site_url**.
+The domain `famesaready.com` is connected in Netlify (**Domain management**) and **Admin, Settings, Brand, site_url** is already set to `https://famesaready.com`, so links in emails and on labels use it. Use the same address for the Supabase **Site URL** (step 2) and, if you set them, the `SITE_URL` and `SITE_ORIGIN` secrets (step 4).
+
+**Email on famesaready.com.** As of 9 December 2026 the domain has no mail records (no MX record), so an address ending in `@famesaready.com` cannot receive mail yet. The contact address on the site, on labels and for staff sign-in is still `anthony@famesa.catering`. To move to a `@famesaready.com` address:
+
+1. Create the mailbox with an email provider and add the MX records it gives you in Netlify, **Domain management, DNS records** (the domain's DNS is hosted by Netlify).
+2. For sending (step 4, `EMAIL_FROM`), verify `famesaready.com` in Resend and add the records it gives you in the same place.
+3. Change the address in **Admin, Settings** (Brand `support_email`, Label `contact`) and add it as staff (the SQL in step 2 above), then remove the old staff address once you have signed in with the new one.
 
 Without GitHub, the site can also be uploaded by hand: drag the `site` folder (the one with `index.html` directly inside it) onto app.netlify.com/drop.
 
