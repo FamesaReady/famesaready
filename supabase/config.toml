@@ -1,0 +1,10 @@
+# Used by the Supabase CLI when deploying the edge functions.
+# Each function does its own check (checkout token, Stripe signature, cron secret); see functions/README.md.
+[functions.payments]
+verify_jwt = false
+
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.send-emails]
+verify_jwt = false

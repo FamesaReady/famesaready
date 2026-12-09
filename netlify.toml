@@ -1,6 +1,4 @@
-# The site is a prebuilt static site (plain HTML/CSS/JS) shipped as a zip archive
-# in the repository root. There is no framework or package manager; the build
-# simply unpacks the archive into the publish directory.
+# The website is the "site" folder: plain HTML, CSS and JavaScript, no build step.
+# Security headers come from site/_headers.
 [build]
-  command = "rm -rf dist && unzip -o -q famesa-ready-netlify.zip -d dist"
-  publish = "dist"
+  publish = "site"
