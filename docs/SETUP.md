@@ -13,7 +13,7 @@ The website holds no prices, dates or offer text of its own. It reads them from 
 
 Already done:
 
-- **Website live**: https://famesatable.netlify.app, built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
+- **Website live**: https://famesaready.netlify.app, built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`.
 - **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu. The live database was compared with these files and matches.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
@@ -52,7 +52,7 @@ Customers and staff sign in with a one-time code. There are no passwords.
    <p>If you did not ask for it, ignore this email.</p>
    ```
 
-2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesatable.netlify.app` (change it when you add your own domain).
+2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesaready.netlify.app` (change it when you add your own domain).
 3. **Authentication, Emails, SMTP Settings**: add your own email sender (Resend works for this too). Supabase's built-in sender is for testing only and allows very few emails an hour.
 
 Staff are the addresses in the `staff` table. `anthony@famesa.catering` is added by the setup files. To add another:
@@ -98,7 +98,7 @@ Schedule `send-emails` every five minutes (the SQL snippet is in the README). It
 
 ## 5. The website on Netlify (done)
 
-The live site is https://famesatable.netlify.app. Netlify is linked to the GitHub repository `FamesaReady/famesaready` and publishes the `site` folder from the `main` branch (set in `netlify.toml`). Merging into `main` updates the live site.
+The live site is https://famesaready.netlify.app. Netlify is linked to the GitHub repository `FamesaReady/famesaready` and publishes the `site` folder from the `main` branch (set in `netlify.toml`). Merging into `main` updates the live site.
 
 When you add your own domain (Netlify, **Domain management**), put the new address in three places: Supabase **Site URL** (step 2), the `SITE_URL` and `SITE_ORIGIN` secrets (step 4), and **Admin, Settings, Brand, site_url**.
 
