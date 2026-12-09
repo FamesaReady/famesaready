@@ -13,19 +13,24 @@ The website holds no prices, dates or offer text of its own. It reads them from 
 
 Already done:
 
+- **Website live**: https://famesatable.netlify.app, built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`.
 - **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu. The live database was compared with these files and matches.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
 - **Three server functions deployed** (first half of step 4): `payments`, `payment-webhook`, `send-emails`.
+- **Site address saved** in Admin, Settings, Brand (`site_url`), so emails and labels link to the live site.
 
 Still to do, in this order:
 
-1. Step 5: upload the `site` folder to Netlify.
-2. Step 2: turn on sign-in by emailed code (needs the Netlify address).
-3. Step 4, second half: set the function secrets and the five-minute schedule.
-4. Steps 6 to 8: first sign-in, payment choice, one real test run.
+1. Step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
+2. Step 4, second half: set the function secrets and the five-minute schedule.
+3. Steps 6 to 8: first sign-in, payment choice, one real test run.
 
-No Netlify site, email account or payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until an email key is added.
+No email account or payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until an email key is added.
+
+To change the site from now on: merge the change into `main` on GitHub. Netlify rebuilds the live site by itself, usually within a minute.
+
+One note on Netlify: on its free plan Netlify adds its own small badge script to every page. This site only allows scripts from its own files, so the browser blocks that badge. Pages and buttons are not affected; the only trace is one "blocked script" line in the browser's developer console.
 
 ## 1. Create the Supabase project (done)
 
@@ -47,7 +52,7 @@ Customers and staff sign in with a one-time code. There are no passwords.
    <p>If you did not ask for it, ignore this email.</p>
    ```
 
-2. **Authentication, URL Configuration**: set **Site URL** to the live website address.
+2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesatable.netlify.app` (change it when you add your own domain).
 3. **Authentication, Emails, SMTP Settings**: add your own email sender (Resend works for this too). Supabase's built-in sender is for testing only and allows very few emails an hour.
 
 Staff are the addresses in the `staff` table. `anthony@famesa.catering` is added by the setup files. To add another:
@@ -91,14 +96,13 @@ Then set the secrets the README lists: `SITE_URL`, `SITE_ORIGIN`, `CRON_SECRET`,
 
 Schedule `send-emails` every five minutes (the SQL snippet is in the README). It opens and closes order windows on time, sends the reminders and unlocks credits.
 
-## 5. Upload the website to Netlify
+## 5. The website on Netlify (done)
 
-1. Go to app.netlify.com/drop.
-2. Drag the **`site` folder itself** onto the page (the folder that has `index.html` directly inside it).
-3. Netlify gives you an address. Add your own domain under **Domain management** when ready.
-4. Put the final address in three places: Supabase **Site URL** (step 2), the `SITE_URL` and `SITE_ORIGIN` secrets (step 4), and **Admin, Settings, Brand, site_url**.
+The live site is https://famesatable.netlify.app. Netlify is linked to the GitHub repository `FamesaReady/famesaready` and publishes the `site` folder from the `main` branch (set in `netlify.toml`). Merging into `main` updates the live site.
 
-To update the site later, drag the `site` folder onto the **Deploys** page of the same Netlify site.
+When you add your own domain (Netlify, **Domain management**), put the new address in three places: Supabase **Site URL** (step 2), the `SITE_URL` and `SITE_ORIGIN` secrets (step 4), and **Admin, Settings, Brand, site_url**.
+
+Without GitHub, the site can also be uploaded by hand: drag the `site` folder (the one with `index.html` directly inside it) onto app.netlify.com/drop.
 
 ## 6. First sign-in and the launch checklist
 
