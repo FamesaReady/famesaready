@@ -22,6 +22,9 @@ def page(name, title, desc, body, script, noindex=False, base=False):
   <meta property="og:site_name" content="FAMESA Ready">
   <meta property="og:title" content="{title} | FAMESA Ready">
   <meta property="og:description" content="{desc}">
+  <meta property="og:image" content="assets/img/famesa-ready-social.jpg">
+  <link rel="icon" type="image/png" href="assets/img/famesa-ready-icon-512.png">
+  <link rel="apple-touch-icon" href="assets/img/famesa-ready-apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{FONTS}">
