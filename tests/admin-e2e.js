@@ -67,8 +67,12 @@ async function seed() {
   await pick(1, [{ dish_id: dishes[0].id, quantity: 2 }, { dish_id: dishes[1].id, quantity: 6 }]);   // flagged milk, picked a milk dish
   await pick(2, [{ dish_id: dishes[3].id, quantity: 8 }]);                                        // fills the cap on dish 4
   await pick(6, [{ dish_id: dishes[2].id, quantity: 3 }, { dish_id: dishes[5].id, quantity: 3 }]);
-  await rpc('join_waitlist', { p: { name: 'Test Waiter 1', email: 'w1@example.com', phone: '2045550000', plan_interest: 'weekly-ready' } });
-  await rpc('join_waitlist', { p: { name: 'Test Waiter 2', email: 'w2@example.com' } });
+  // Two people who confirmed their email (in this order) and one who has not opened the link.
+  const join = (p, n) => rpc('waitlist_signup', { p, p_ip: '10.8.0.' + n }, { role: 'service_role' });
+  for (const [i, p] of [{ name: 'Test Waiter 1', email: 'w1@example.com', phone: '2045550000', plan_interest: 'weekly-ready' }, { name: 'Test Waiter 2', email: 'w2@example.com' }].entries()) {
+    assert.equal((await rpc('waitlist_verify', { p_token: (await join(p, i)).token })).position, i + 1);
+  }
+  assert.equal((await join({ name: 'Test Unconfirmed', email: 'w3@example.com', phone: '2045550003' }, 3)).send, true);
   return dishes;
 }
 
@@ -400,7 +404,15 @@ async function seed() {
     await step('waitlist: CSV, one-click notice, remove', async () => {
       await go(page, 'waitlist');
       const w = await csv(page, 'Waitlist CSV');
-      assert.equal(w.lines.length, 3);
+      assert.equal(w.lines.length, 3, 'the CSV lists confirmed people only');
+      assert.ok(!w.lines.join('\n').includes('w3@example.com'));
+      assert.match(w.lines[0], /Email confirmed/);
+      // The person who has not opened the link is listed apart, with no notice button.
+      assert.match(await page.textContent('main'), /Not confirmed yet \(1\)/);
+      const pendingCard = page.locator('.card', { hasText: 'Test Unconfirmed' });
+      assert.equal(await pendingCard.getByRole('button', { name: 'Send spot-open notice' }).count(), 0);
+      assert.equal(await pendingCard.getByRole('button', { name: 'Remove' }).count(), 1);
+      assert.equal(await page.getByRole('button', { name: 'Send spot-open notice' }).count(), 2);
       await shot(page, '10-waitlist');
       const before = (await sql(`select count(*)::int c from email_outbox`))[0].c;
       await page.getByRole('button', { name: 'Send spot-open notice' }).first().click();

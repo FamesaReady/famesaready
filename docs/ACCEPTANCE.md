@@ -20,7 +20,7 @@ What "tested" means here: automated tests run on this build against a real Postg
 ## Also covered by tests
 
 - Visitors cannot read any table, confirm their own payment, or call an admin function. Customers see only their own account.
-- Out-of-area addresses are turned away when the postal code is entered, with a waitlist offer. The waitlist confirms a position ("You are #1").
+- Out-of-area addresses are turned away when the postal code is entered, with a waitlist offer. The waitlist is double opt-in: a sign-up is stored as unconfirmed, a link is emailed, and only after the link is opened does the person get a position ("You are #1") and count on the list.
 - Picks: exact count for the plan, live counter, portion caps close one dish only, saved allergies are flagged against picked dishes.
 - One-tap "repeat my last week".
 - A second payment on an already-paid order is flagged for refund.

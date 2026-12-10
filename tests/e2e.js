@@ -175,7 +175,7 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.context().close();
   });
 
-  await step('out-of-area address is turned away at entry with a waitlist offer, and the waitlist shows a position', async () => {
+  await step('out-of-area address is turned away at entry with a waitlist offer; the waitlist needs the emailed link before it gives a position', async () => {
     const p = await page();
     await p.goto(BASE + '/checkout.html?plan=essential');
     await p.waitForSelector('input[name=plan]');
@@ -191,9 +191,64 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.waitForSelector('#wl-form');
     await p.fill('#wl-name', 'Brandon Buyer'); await p.fill('#wl-email', 'brandon@example.com');
     await p.click('button[type=submit]');
-    await p.waitForSelector('text=/You are #1/');
+    await p.waitForSelector('text=/We sent a link to brandon@example.com/');
+    assert.equal(await p.textContent('#wl-title'), 'Check your email.');
+    assert.equal(await p.isVisible('#wl-form'), false);
+    await shot(p, 'waitlist-check-email');
+    // Stored, but not on the list yet.
+    let row = (await lib.sql(`select status, verified_at, reason from waitlist where email = 'brandon@example.com'`))[0];
+    assert.deepEqual([row.status, row.verified_at, row.reason], ['unverified', null, 'out_of_area']);
+    assert.equal((await lib.rpc('admin_dashboard', {}, STAFF)).waitlist, 0);
+    // The link in the email brings them back and confirms the address.
+    const mail = (await (await fetch(`${BASE}/__test/mail`)).json()).filter((m) => m.to === 'brandon@example.com');
+    assert.equal(mail.length, 1);
+    assert.match(mail[0].link, /\/waitlist\.html\?confirm=[0-9a-f]{64}$/);
+    await p.goto(mail[0].link);
+    await p.waitForSelector('text=/You are #1 on the waitlist/');
+    assert.equal(await p.textContent('#wl-title'), 'Your email is confirmed.');
+    assert.equal(await p.isVisible('#wl-form'), false);
+    assert.ok(!p.url().includes('confirm='), 'the token is taken out of the address bar');
+    row = (await lib.sql(`select status, verified_at from waitlist where email = 'brandon@example.com'`))[0];
+    assert.equal(row.status, 'waiting'); assert.ok(row.verified_at);
+    assert.equal((await lib.rpc('admin_dashboard', {}, STAFF)).waitlist, 1);
     await shot(p, 'waitlist-position');
+    // Opening the same link again is harmless.
+    await p.goto(mail[0].link);
+    await p.waitForSelector('text=/You are #1 on the waitlist/');
     await clean(p, 'waitlist');
+    await p.context().close();
+  });
+
+  await step('waitlist: a dead link offers the form again; email trouble and a filled hidden field are handled', async () => {
+    const p = await page();
+    await p.goto(BASE + '/waitlist.html?confirm=' + 'a'.repeat(64));
+    await p.waitForSelector('text=/That link did not work/');
+    assert.equal(await p.isVisible('#wl-form'), true);
+    const trap = await p.locator('#wl-hp').boundingBox();
+    assert.ok(trap.x + trap.width < 0, 'the trap field is off screen, so people never see or fill it');
+    assert.equal(await p.getAttribute('#wl-hp', 'tabindex'), '-1');
+    await shot(p, 'waitlist-dead-link');
+    // The email service is down: the visitor is told, and nothing is stored.
+    await fetch(`${BASE}/__test/mailer`, { method: 'POST', body: JSON.stringify({ down: true }) });
+    await p.fill('#wl-name', 'Dana Down'); await p.fill('#wl-email', 'dana@example.com');
+    await p.click('button[type=submit]');
+    await p.waitForSelector('#msg .form-msg');
+    assert.match(await p.textContent('#msg'), /could not send the confirmation email/);
+    assert.match(await p.textContent('#msg'), /anthony@famesa\.catering/);
+    assert.equal((await lib.sql(`select count(*)::int c from waitlist where email = 'dana@example.com'`))[0].c, 0);
+    p.problems.length = 0;   // the browser logs the 503 it was sent; that is the point of this check
+    await fetch(`${BASE}/__test/mailer`, { method: 'POST', body: JSON.stringify({ down: false }) });
+    // Back up: the same form now works.
+    await p.click('button[type=submit]');
+    await p.waitForSelector('text=/We sent a link to dana@example.com/');
+    assert.equal((await lib.sql(`select status from waitlist where email = 'dana@example.com'`))[0].status, 'unverified');
+    // A script that fills the hidden field gets a normal-looking reply and nothing is stored or sent.
+    const before = (await (await fetch(`${BASE}/__test/mail`)).json()).length;
+    const r = await (await fetch(`${BASE}/functions/v1/waitlist`, { method: 'POST', body: JSON.stringify({ name: 'Bot Bot', email: 'bot@example.com', hp: 'x' }) })).json();
+    assert.deepEqual(r, { ok: true, state: 'check_email' });
+    assert.equal((await lib.sql(`select count(*)::int c from waitlist where email = 'bot@example.com'`))[0].c, 0);
+    assert.equal((await (await fetch(`${BASE}/__test/mail`)).json()).length, before);
+    await clean(p, 'waitlist errors');
     await p.context().close();
   });
 

@@ -1,12 +1,13 @@
 # FAMESA Ready: Edge Functions
 
-Three Supabase Edge Functions sit between the static site, the database and the outside services.
+Four Supabase Edge Functions sit between the static site, the database and the outside services.
 
 | Function | Called by | What it does |
 | --- | --- | --- |
 | `payments` | The checkout page (browser) | Takes a checkout token, loads the order from the database, and starts payment with the gateway chosen in Admin. Amounts come only from the database. |
 | `payment-webhook` | Stripe | Verifies Stripe's signature, then records the payment, weekly renewal or failed charge in the database. |
 | `send-emails` | A 5-minute schedule | Runs the scheduled tasks (order window opens and closes, reminders), then sends queued emails through Resend. |
+| `waitlist` | The waitlist page (browser) | Stores a waitlist sign-up as unconfirmed and emails the verification link through Resend. The person joins the list only when they open the link. |
 
 All database work goes through the SQL functions in `supabase/migrations`. These functions never write to tables directly, apart from reading the `payment` row in `settings`.
 
@@ -17,14 +18,16 @@ All database work goes through the SQL functions in `supabase/migrations`. These
 ```
 _shared/db.ts                service-role database client, CORS and JSON helpers
 _shared/format.ts            money, dates, Winnipeg time, {placeholder} filling
-_shared/emails.ts            the ten email templates (HTML and plain text)
+_shared/emails.ts            the ten queued email templates and the waitlist verification email
 _shared/gateways.ts          payment adapters: manual, stripe
 _shared/stripe-signature.ts  Stripe webhook signature check (Web Crypto)
 _shared/stripe-events.ts     what each Stripe event does in the database
-_shared/mailer.ts            Resend sender
+_shared/mailer.ts            Resend sender, and the default sender address
+_shared/waitlist.ts          waitlist sign-up: checks, database call, verification email
 payments/index.ts            POST {token} -> manual instructions or a redirect URL
 payment-webhook/index.ts     Stripe webhook endpoint
 send-emails/index.ts         scheduled task runner and email sender
+waitlist/index.ts            POST {name, email, ...} -> emails the verification link
 _tests/                      offline tests and fixtures taken from the real SQL
 ```
 
@@ -35,13 +38,13 @@ _tests/                      offline tests and fixtures taken from the real SQL
 | Variable | Used by | Required | Notes |
 | --- | --- | --- | --- |
 | `SITE_ORIGIN` | `payments` | Recommended | The site address allowed to call `payments` from a browser, for example `https://ready.example.com`. Defaults to `*`. |
-| `SITE_URL` | `payments`, `send-emails` | Recommended | Used to build the return link after payment and the links in emails, when `brand.site_url` is empty in settings. No trailing slash needed. If neither is set, `payments` falls back to the page's own address and emails go out without link buttons. |
+| `SITE_URL` | `payments`, `send-emails`, `waitlist` | Recommended | Used to build the return link after payment and the links in emails, when `brand.site_url` is empty in settings. No trailing slash needed. If neither is set, `payments` falls back to the page's own address and emails go out without link buttons. |
 | `STRIPE_SECRET_KEY` | `payments` | Only when the gateway is `stripe` | Use a test key (`sk_test_...`) until the test run passes. |
 | `STRIPE_WEBHOOK_SECRET` | `payment-webhook` | Only when the gateway is `stripe` | The signing secret (`whsec_...`) of the webhook endpoint. Without it every webhook is refused. |
 | `CRON_SECRET` | `send-emails` | Yes | Any long random string. The schedule must send the same value in the `x-cron-secret` header. Without it every call is refused. |
-| `RESEND_API_KEY` | `send-emails` | To send email | Without it nothing is sent and queued emails wait in the queue until it is set. |
-| `EMAIL_FROM` | `send-emails` | To send email | `FAMESA Ready <anthony@famesa.catering>`. The domain `famesa.catering` must be verified in Resend (docs/SETUP.md, step 2a). |
-| `EMAIL_REPLY_TO` | `send-emails` | Optional | Defaults to the support email in settings. |
+| `RESEND_API_KEY` | `send-emails`, `waitlist` | To send email | The only secret the waitlist needs. Without it queued emails wait in the queue, and the waitlist form tells visitors it cannot send the confirmation email and stores nothing. |
+| `EMAIL_FROM` | `send-emails`, `waitlist` | Optional | The sender. When it is not set, the sender is the brand name and support email from Admin, Settings: `FAMESA Ready <anthony@famesa.catering>`. Either way the domain must be verified in Resend (docs/SETUP.md, step 2a). |
+| `EMAIL_REPLY_TO` | `send-emails`, `waitlist` | Optional | Defaults to the support email in settings. |
 
 Set them with the Supabase CLI:
 
@@ -54,7 +57,7 @@ supabase secrets set CRON_SECRET=replace-with-a-long-random-string
 ```
 
 ```bash
-supabase secrets set RESEND_API_KEY=re_xxx EMAIL_FROM="FAMESA Ready <anthony@famesa.catering>"
+supabase secrets set RESEND_API_KEY=re_xxx
 ```
 
 ```bash
@@ -75,11 +78,16 @@ supabase functions deploy payment-webhook --no-verify-jwt
 supabase functions deploy send-emails --no-verify-jwt
 ```
 
-All three are deployed with `--no-verify-jwt` (also set in `supabase/config.toml`). Supabase's built-in check only understands the older JWT-style keys, and the site uses the newer publishable key. Each function has its own check instead:
+```bash
+supabase functions deploy waitlist --no-verify-jwt
+```
+
+All four are deployed with `--no-verify-jwt` (also set in `supabase/config.toml`). Supabase's built-in check only understands the older JWT-style keys, and the site uses the newer publishable key. Each function has its own check instead:
 
 - `payments` acts only on a checkout token, a long random value that only the customer's browser holds. Amounts always come from the database.
 - `payment-webhook` checks Stripe's signature.
 - `send-emails` checks `CRON_SECRET`.
+- `waitlist` is open to visitors by design. It only stores an unconfirmed sign-up and emails one link, and the database limits how often (see below).
 
 ## Payment gateway
 
@@ -158,6 +166,21 @@ Emails come only from the outbox, which the database fills for customers who hav
 
 Templates: `payment_confirmation`, `guides`, `window_open`, `window_closing`, `delivery_reminder`, `out_for_delivery`, `delivered`, `week1_checkin`, `credit_unlocked`, `waitlist_spot_open`. Offer terms and the guarantee are read from settings at send time, so an edit in Admin changes the next email.
 
+## Waitlist (double opt-in)
+
+1. The waitlist page posts `{ name, email, phone, plan_interest, reason }` to `waitlist`.
+2. The function calls `waitlist_signup`, which stores the sign-up with status `unverified` and returns a one-time link token. Only the token's SHA-256 hash is kept in the table.
+3. The function emails `https://<site>/waitlist.html?confirm=<token>` through Resend, from `FAMESA Ready <anthony@famesa.catering>`. The site address comes from Admin, Settings (`brand.site_url`), then `SITE_URL`. The page's own Origin header is never used to build the link.
+4. Opening the link makes the page call the `waitlist_verify` database function, which marks the sign-up verified and gives it a position. The link works for 7 days.
+
+Only verified sign-ups are counted on the dashboard, given a position, exported, or sent a spot-open notice. The others show under "Not confirmed yet" in Admin, Waitlist.
+
+The reply to the browser is the same (`{ ok: true, state: "check_email" }`) for a new sign-up, a repeat and an address that is already confirmed, so the form cannot be used to find out who is on the list. The email repeats nothing the visitor typed.
+
+Because this endpoint makes the site send email to an address a stranger typed, `waitlist_signup` limits it: 6 sign-ups an hour from one network address, one email a minute and 3 a day to one email address, and 80 verification emails a day in total. A hidden form field catches simple scripts. If sign-ups are ever abused beyond that, add a CAPTCHA in front of the form.
+
+If `RESEND_API_KEY`, the sender address or the site address is missing, the function answers `503 email_not_ready` and stores nothing.
+
 ## Tests
 
 From `supabase/functions`:
@@ -166,17 +189,17 @@ From `supabase/functions`:
 npx -y deno test _tests/
 ```
 
-The tests need no network and no database. They cover money and date formatting, placeholder filling, every email template rendered from payloads the real SQL produced (`_tests/fixtures.json`), Stripe signature checks, the Stripe session contents, webhook routing and the mailer.
+The tests need no network and no database. They cover money and date formatting, placeholder filling, every email template rendered from payloads the real SQL produced (`_tests/fixtures.json`), the waitlist sign-up and its verification email, Stripe signature checks, the Stripe session contents, webhook routing and the mailer.
 
 To type-check the entry files (this downloads `@supabase/supabase-js` once):
 
 ```bash
-npx -y deno check payments/index.ts payment-webhook/index.ts send-emails/index.ts
+npx -y deno check payments/index.ts payment-webhook/index.ts send-emails/index.ts waitlist/index.ts
 ```
 
 ## Before opening checkout: live test run
 
-1. Set the test-mode Stripe keys and deploy the three functions.
+1. Set the test-mode Stripe keys and deploy the functions.
 2. Set the gateway to `stripe` in Admin and `hold_minutes` to 30.
 3. Place a Founding 24 order and pay with Stripe's test card `4242 4242 4242 4242`. Check that the order shows as paid in Admin and the confirmation email arrives.
 4. Place a regular plan order the same way and check it shows as paid.

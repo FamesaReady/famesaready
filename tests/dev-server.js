@@ -1,6 +1,6 @@
 // Local stand-in for Supabase so the site can be run and tested on one machine:
 // static files + /rest/v1/rpc (real SQL functions in the local test database)
-// + a stub of email-code sign-in (the code is always 123456) + a stub payment function.
+// + a stub of email-code sign-in (the code is always 123456) + stub payment and waitlist functions.
 // It is for development and testing only. Production uses a real Supabase project.
 const http = require('http');
 const fs = require('fs');
@@ -15,6 +15,8 @@ const ORIGIN = `http://localhost:${PORT}`;
 const ANON = jwt.sign({ role: 'anon' }, SECRET);
 let testNow = process.env.TEST_NOW || '';
 const sent = [];   // sign-in codes "sent"
+const mail = [];   // waitlist verification emails "sent": { to, link }
+let mailerDown = false;
 
 // Serve pages with the same Content-Security-Policy Netlify will send (site/_headers), so tests catch anything it would block.
 const CSP = ((fs.existsSync(path.join(ROOT, '_headers')) ? fs.readFileSync(path.join(ROOT, '_headers'), 'utf8') : '').match(/Content-Security-Policy:\s*(.+)/) || [])[1] || '';
@@ -77,6 +79,22 @@ http.createServer(async (req, res) => {
       res.writeHead(302, { location: `/checkout.html?token=${token}&paid=1` });
       return res.end();
     }
+    // Stub of the `waitlist` edge function: same database call, and the email lands in `mail`
+    // (read it at /__test/mail). The real function sends it through Resend.
+    if (p === '/functions/v1/waitlist') {
+      const b = await body(req);
+      const str = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
+      if (str(b.hp, 200)) return send(res, 200, { ok: true, state: 'check_email' });
+      const details = { name: str(b.name, 200), email: str(b.email, 320).toLowerCase(), phone: str(b.phone, 60), plan_interest: str(b.plan_interest, 80), reason: str(b.reason, 80) };
+      if (details.name.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(details.email)) return send(res, 200, { ok: false, error: 'invalid_details' });
+      if (mailerDown) return send(res, 503, { ok: false, error: 'email_not_ready' });
+      const r = await rpc('waitlist_signup', { p: details, p_ip: req.headers['x-test-ip'] || '127.0.0.1' }, { role: 'service_role', now: testNow });
+      if (!r.ok) return send(res, 200, { ok: false, error: r.error });
+      if (r.send) mail.push({ to: r.email, link: `${ORIGIN}/waitlist.html?confirm=${r.token}` });
+      return send(res, 200, { ok: true, state: 'check_email' });
+    }
+    if (p === '/__test/mail') return send(res, 200, mail);
+    if (p === '/__test/mailer') { mailerDown = !!(await body(req)).down; return send(res, 200, { down: mailerDown }); }
     if (p === '/__test/now') { testNow = (await body(req)).now || ''; return send(res, 200, { now: testNow }); }
 
     let file = path.join(ROOT, decodeURIComponent(p === '/' ? '/index.html' : p));

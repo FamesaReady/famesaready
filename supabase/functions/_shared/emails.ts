@@ -372,6 +372,30 @@ function waitlistSpotOpen(payload: Json, ctx: EmailContext): RenderedEmail {
   return layout(`A spot has opened at ${name}`, blocks, ctx);
 }
 
+/** Where the link in the waitlist verification email points. Empty when the site address is not known. */
+export function waitlistVerifyUrl(token: string, ctx: EmailContext): string {
+  const base = siteUrl(ctx);
+  return base ? `${base}/waitlist.html?confirm=${encodeURIComponent(token)}` : "";
+}
+
+/**
+ * Waitlist double opt-in. Sent straight away by the `waitlist` function, not through the queue.
+ * It goes to an address that has not been confirmed yet, so it carries nothing the visitor typed.
+ */
+export function waitlistVerifyEmail(token: string, linkDays: number, ctx: EmailContext): RenderedEmail {
+  const name = String(ctx.site?.brand?.name || "FAMESA Ready");
+  const url = waitlistVerifyUrl(token, ctx);
+  if (!url) throw new Error("waitlist verification needs the site address (brand.site_url or SITE_URL)");
+  const days = Math.max(1, Math.round(Number(linkDays) || 7));
+  const blocks: Block[] = [
+    { kind: "p", text: `Please confirm your email address to join the ${name} waitlist.` },
+    { kind: "button", label: "Confirm my email", url },
+    { kind: "p", text: `The link works for ${days} ${days === 1 ? "day" : "days"}. Once you confirm, we will email you when a spot opens.` },
+    { kind: "p", text: `If you did not ask to join the ${name} waitlist, ignore this email and you will hear nothing more from us.` },
+  ];
+  return layout(`Confirm your email for the ${name} waitlist`, blocks, ctx);
+}
+
 const RENDERERS: Record<Template, (payload: Json, ctx: EmailContext) => RenderedEmail> = {
   payment_confirmation: paymentConfirmation,
   guides: guidesEmail,

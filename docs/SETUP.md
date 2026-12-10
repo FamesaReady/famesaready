@@ -14,17 +14,18 @@ The website holds no prices, dates or offer text of its own. It reads them from 
 Already done:
 
 - **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
-- **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`.
-- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu. The live database was compared with these files and matches.
+- **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`. It now sits in the Supabase organization "FAMESA" (owner `anthony@famesa.catering`); the address, keys and data did not change with the move.
+- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0007`. The live database was compared with these files and matches. Files `0008` and `0009` (waitlist email verification) are **not** applied yet; see step 4a.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
 - **Three server functions deployed** (first half of step 4): `payments`, `payment-webhook`, `send-emails`.
 - **Site address saved** in Admin, Settings, Brand (`site_url`), so emails and labels link to the live site.
 
 Still to do, in this order:
 
-1. Step 2a (DNS records are in; wait for Resend to show the domain verified and create an API key), then step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
-2. Step 4, second half: set the function secrets and the five-minute schedule.
-3. Steps 6 to 8: first sign-in, payment choice, one real test run.
+1. Step 2a (done apart from creating a Resend API key), then step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
+2. Step 4a: switch the waitlist to email verification. It needs the same Resend API key.
+3. Step 4, second half: set the function secrets and the five-minute schedule.
+4. Steps 6 to 8: first sign-in, payment choice, one real test run.
 
 A Resend account exists with `famesa.catering` added (step 2a). No payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until the Resend key is added.
 
@@ -37,7 +38,7 @@ One note on Netlify: on its free plan Netlify adds its own small badge script to
 This is already done for project `nesuzpwxewpwiffzzlsy`. The steps are kept here in case the project is ever rebuilt.
 
 1. Create a project at supabase.com. Pick the **Canada (Central)** region so customer data stays in Canada.
-2. Open **SQL Editor** and run the seven files in `supabase/migrations` in order, `0001_schema.sql` through `0007_january_2027_menu.sql`. The last one loads the January 2027 menu. Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
+2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0009_waitlist_retire_direct_join.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
 3. Open **Advisors, Security** and confirm there are no warnings about tables without row level security. Every table is locked; the website can only call the listed database functions. The advisor will list two kinds of notice that are intended here: tables with row level security and no policies (that is the lock), and functions the website is allowed to call.
 
 ## 2. Turn on sign-in by emailed code
@@ -83,10 +84,9 @@ These existing records were left alone and must stay exactly as they are, or the
 - TXT `_dmarc` → `v=DMARC1; p=none; ...`
 - CNAME `autodiscover` → `autodiscover.outlook.com`
 
-Still to do:
+Resend showed the domain and all three records as **Verified** on December 9, 2026.
 
-1. In Resend, wait until all three records show **Verified** (press **Verify** again if any still says pending; it can take a few hours).
-2. Create a Resend API key. It is used twice: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in step 4.
+Still to do: create a Resend API key (**API Keys, Create API Key**, permission **Sending access**, domain `famesa.catering`). Resend shows it once. It is used in two places: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in steps 4 and 4a. Never put it in a file in this repository or in the website folder.
 
 ## 3. Connect the website (done)
 
@@ -103,9 +103,9 @@ window.FAMESA_CONFIG = {
 
 Both are public values. Never put a secret key (`sb_secret_...`) in any file inside `site`.
 
-## 4. Deploy the three server functions
+## 4. Deploy the server functions
 
-The three functions are already deployed. What remains in this step is the secrets and the schedule, below. To redeploy after a code change, with the Supabase CLI (full detail in `supabase/functions/README.md`):
+Three functions (`payments`, `payment-webhook`, `send-emails`) are already deployed. The fourth, `waitlist`, is covered in step 4a. What remains in this step is the secrets and the schedule, below. To redeploy after a code change, with the Supabase CLI (full detail in `supabase/functions/README.md`):
 
 ```bash
 supabase functions deploy payments --no-verify-jwt
@@ -119,9 +119,31 @@ supabase functions deploy payment-webhook --no-verify-jwt
 supabase functions deploy send-emails --no-verify-jwt
 ```
 
-Then set the secrets the README lists: `SITE_URL`, `SITE_ORIGIN`, `CRON_SECRET`, and when you are ready `RESEND_API_KEY`, `EMAIL_FROM`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Set `EMAIL_FROM` to `FAMESA Ready <anthony@famesa.catering>` (it works once step 2a is verified). Replies go to the support email in Admin, Settings, which is the same address.
+Then set the secrets the README lists: `CRON_SECRET`, and when you are ready `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. `SITE_URL` and `SITE_ORIGIN` are optional. `EMAIL_FROM` is optional too: without it emails are sent from the brand name and support email in Admin, Settings, which is `FAMESA Ready <anthony@famesa.catering>`. Replies go to that same address.
 
 Schedule `send-emails` every five minutes (the SQL snippet is in the README). It opens and closes order windows on time, sends the reminders and unlocks credits.
+
+## 4a. Waitlist with email verification
+
+People who fill in the waitlist form get an email with a link. They are on the waitlist only after they open it. Until then they show in **Admin, Waitlist** under "Not confirmed yet" and are not counted, not given a position and cannot be sent a spot-open notice.
+
+The parts: database files `0008` and `0009`, the `waitlist` server function, and the waitlist page. Do the steps in this order so the form on the live site never stops working:
+
+1. **Run `supabase/migrations/0008_waitlist_double_opt_in.sql`** in the Supabase **SQL Editor**. The live site keeps working after this step.
+2. **Deploy the `waitlist` function**:
+
+   ```bash
+   supabase functions deploy waitlist --no-verify-jwt
+   ```
+
+3. **Add the one secret it needs.** Supabase dashboard, project **FAMESA Ready**, **Edge Functions**, **Secrets** (`https://supabase.com/dashboard/project/nesuzpwxewpwiffzzlsy/functions/secrets`). Add a secret named `RESEND_API_KEY` and paste the Resend API key as its value. Nothing else has to be pasted: the sender (`FAMESA Ready <anthony@famesa.catering>`), the reply address and the site address (`https://famesaready.com`) are read from Admin, Settings.
+4. **Publish the new waitlist page** by merging the change into `main`. Netlify updates the site within a minute.
+5. **Test it** with a real address of your own: fill in the form at `https://famesaready.com/waitlist.html`, open the email, choose "Confirm my email", and check you appear in **Admin, Waitlist** with a position.
+6. **Run `supabase/migrations/0009_waitlist_retire_direct_join.sql`**. It removes the old one-step sign-up, so the emailed link is the only way onto the list. Run it only after step 4.
+
+Anyone who joined the waitlist before step 1 never confirmed an address, so step 1 moves them to "Not confirmed yet". They stay in the table. They join the list when they fill in the form again and open the link.
+
+Limits, so the form cannot be used to send a flood of email from `anthony@famesa.catering`: 6 sign-ups an hour from one network address, one email a minute and 3 a day to one email address, and 80 verification emails a day in total. These numbers are in `0008_waitlist_double_opt_in.sql`.
 
 ## 5. The website on Netlify (done)
 

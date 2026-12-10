@@ -184,11 +184,148 @@ test('#2 #3 hard cap: the 25th buyer is offered the waitlist, never a spot', asy
   assert.equal((await sql('select count(*)::int c from subscriptions where is_founding'))[0].c, 24);
   const nums = await sql('select founding_number from subscriptions order by 1');
   assert.deepEqual(nums.map(r => r.founding_number), Array.from({ length: 24 }, (_, i) => i + 1));
-  const w = await rpc('join_waitlist', { p: { name: 'Late Buyer', email: 'late@example.com', phone: '2045550000', plan_interest: 'weekly-ready' } });
-  assert.deepEqual(w, { ok: true, position: 1 });
-  const w2 = await rpc('join_waitlist', { p: { name: 'Later Buyer', email: 'later@example.com' } });
+  const w = await joinAndVerify({ name: 'Late Buyer', email: 'late@example.com', phone: '2045550000', plan_interest: 'weekly-ready' });
+  assert.deepEqual(w, { ok: true, already: false, position: 1 });
+  const w2 = await joinAndVerify({ name: 'Later Buyer', email: 'later@example.com' });
   assert.equal(w2.position, 2);
-  assert.equal((await rpc('join_waitlist', { p: { name: 'Late Buyer', email: 'late@example.com' } })).position, 1, 'joining twice keeps your place');
+});
+
+// ---------------------------------------------------------------- waitlist double opt-in
+const SERVICE = { role: 'service_role' };
+const signup = (p, opts = {}) => rpc('waitlist_signup', { p, p_ip: opts.ip || '10.9.' + Math.floor(Math.random() * 250) + '.' + Math.floor(Math.random() * 250) }, { ...SERVICE, now: opts.now });
+async function joinAndVerify(p, opts = {}) {
+  const s = await signup(p, opts);
+  assert.equal(s.send, true, JSON.stringify(s));
+  return rpc('waitlist_verify', { p_token: s.token }, { now: opts.now });
+}
+const waitRow = async (email) => (await sql('select * from waitlist where email = $1', [email]))[0];
+const sha = (t) => require('crypto').createHash('sha256').update(t).digest('hex');
+
+test('waitlist: a sign-up is unverified and uncounted until the emailed link is opened', async () => {
+  await fresh();
+  const s = await signup({ name: ' Vera Verify ', email: ' Vera@Example.com ', phone: '2045550000', plan_interest: 'weekly-ready', reason: 'founding_full' });
+  assert.deepEqual(Object.keys(s).sort(), ['email', 'link_days', 'ok', 'send', 'state', 'token']);
+  assert.equal(s.email, 'vera@example.com');
+  assert.match(s.token, /^[0-9a-f]{64}$/);
+  let row = await waitRow('vera@example.com');
+  assert.equal(row.status, 'unverified');
+  assert.equal(row.verified_at, null);
+  assert.equal(row.name, 'Vera Verify');
+  assert.equal(row.verify_token_hash, sha(s.token), 'only the hash of the token is stored');
+  assert.notEqual(row.verify_token_hash, s.token);
+  assert.equal(Math.round((row.verify_expires_at - row.verify_sent_at) / 86400000), 7);
+
+  // Not counted, no position, and staff cannot send it a spot-open notice.
+  assert.equal((await rpc('admin_dashboard', {}, STAFF)).waitlist, 0);
+  let listed = (await rpc('admin_waitlist', {}, STAFF)).filter((x) => x.email === 'vera@example.com')[0];
+  assert.equal(listed.position, null);
+  assert.equal(listed.status, 'unverified');
+  assert.equal(listed.verified_at, null);
+  assert.equal((await rpc('admin_notify_waitlist', { p_id: row.id }, STAFF)).error, 'not_found');
+
+  // Opening the link puts them on the list.
+  assert.deepEqual(await rpc('waitlist_verify', { p_token: s.token }), { ok: true, already: false, position: 1 });
+  row = await waitRow('vera@example.com');
+  assert.equal(row.status, 'waiting');
+  assert.ok(row.verified_at);
+  assert.equal((await rpc('admin_dashboard', {}, STAFF)).waitlist, 1);
+  listed = (await rpc('admin_waitlist', {}, STAFF)).filter((x) => x.email === 'vera@example.com')[0];
+  assert.equal(listed.position, 1);
+  // Opening it again changes nothing.
+  assert.deepEqual(await rpc('waitlist_verify', { p_token: s.token }), { ok: true, already: true, position: 1 });
+  assert.equal((await rpc('admin_notify_waitlist', { p_id: row.id }, STAFF)).ok, true);
+});
+
+test('waitlist: position follows the order people confirmed, not the order they signed up', async () => {
+  await fresh();
+  const first = await signup({ name: 'Signed First', email: 'first@example.com' }, { now: '2026-12-01T15:00:00Z' });
+  const second = await joinAndVerify({ name: 'Confirmed First', email: 'second@example.com' }, { now: '2026-12-01T16:00:00Z' });
+  assert.equal(second.position, 1);
+  const late = await rpc('waitlist_verify', { p_token: first.token }, { now: '2026-12-02T16:00:00Z' });
+  assert.equal(late.position, 2, 'a late confirmation never moves anyone back');
+});
+
+test('waitlist: wrong, expired and replaced links are refused', async () => {
+  await fresh();
+  for (const bad of ['', 'abc', 'g'.repeat(64), 'a'.repeat(63), 'A'.repeat(64), 'a'.repeat(64)]) {
+    assert.equal((await rpc('waitlist_verify', { p_token: bad })).error, 'invalid_link', JSON.stringify(bad));
+  }
+  const t0 = '2026-12-01T15:00:00Z';
+  const s = await signup({ name: 'Edna Expired', email: 'edna@example.com' }, { now: t0 });
+  assert.equal((await rpc('waitlist_verify', { p_token: s.token }, { now: '2026-12-08T15:00:01Z' })).error, 'link_expired');
+  assert.equal((await waitRow('edna@example.com')).status, 'unverified');
+  // Asking again sends a new link; the old one stops working.
+  const again = await signup({ name: 'Edna Expired', email: 'edna@example.com' }, { now: '2026-12-08T16:00:00Z' });
+  assert.equal(again.send, true);
+  assert.notEqual(again.token, s.token);
+  assert.equal((await rpc('waitlist_verify', { p_token: s.token }, { now: '2026-12-08T16:01:00Z' })).error, 'invalid_link');
+  assert.equal((await rpc('waitlist_verify', { p_token: again.token }, { now: '2026-12-08T16:01:00Z' })).ok, true);
+});
+
+test('waitlist: limits on how much email one person or one address can trigger', async () => {
+  await fresh();
+  const t = (m) => `2026-12-03T15:${String(m).padStart(2, '0')}:00Z`;
+  const p = { name: 'Rita Repeat', email: 'rita@example.com' };
+  assert.equal((await signup(p, { now: t(0) })).send, true);
+  // Within a minute: no second email, and the reply does not say why.
+  assert.deepEqual(await signup(p, { now: '2026-12-03T15:00:30Z' }), { ok: true, send: false, state: 'recently_sent' });
+  assert.equal((await signup(p, { now: t(2) })).send, true);
+  assert.equal((await signup(p, { now: t(4) })).send, true);
+  assert.deepEqual(await signup(p, { now: t(6) }), { ok: false, error: 'too_many_emails' }, 'three emails a day to one address');
+
+  // The email service failed: the one-minute wait is lifted.
+  const f = { name: 'Fay Failed', email: 'fay@example.com' };
+  assert.equal((await signup(f, { now: t(10) })).send, true);
+  await rpc('waitlist_send_failed', { p_email: ' Fay@Example.com ' }, SERVICE);
+  assert.equal((await signup(f, { now: '2026-12-03T15:10:05Z' })).send, true);
+
+  // Six sign-ups an hour from one network address.
+  const ip = '198.51.100.77';
+  for (let i = 0; i < 6; i += 1) assert.equal((await signup({ name: 'Flood ' + i, email: `flood${i}@example.com` }, { ip })).ok, true);
+  assert.deepEqual(await signup({ name: 'Flood 7', email: 'flood7@example.com' }, { ip }), { ok: false, error: 'rate_limited' });
+  assert.equal((await sql(`select count(*)::int c from waitlist where email = 'flood7@example.com'`))[0].c, 0);
+
+  // Eighty verification emails a day in total.
+  await sql(`update rate_limits set count = 80 where key = 'waitlist_emails_all'`);
+  assert.deepEqual(await signup({ name: 'Over Cap', email: 'overcap@example.com' }), { ok: false, error: 'try_later' });
+  await sql(`delete from rate_limits where key = 'waitlist_emails_all'`);
+});
+
+test('waitlist: a confirmed entry cannot be changed or re-mailed by typing its address again', async () => {
+  await fresh();
+  await joinAndVerify({ name: 'Cora Confirmed', email: 'cora@example.com', phone: '2045550111' });
+  assert.deepEqual(await signup({ name: 'Someone Else', email: 'CORA@example.com', phone: '999' }), { ok: true, send: false, state: 'already_verified' });
+  let row = await waitRow('cora@example.com');
+  assert.equal(row.name, 'Cora Confirmed');
+  assert.equal(row.phone, '2045550111');
+  // Removed by staff, then signs up again: back on the list without a second confirmation.
+  await rpc('admin_remove_waitlist', { p_id: row.id }, STAFF);
+  assert.equal((await signup({ name: 'Cora Confirmed', email: 'cora@example.com' })).state, 'already_verified');
+  assert.equal((await waitRow('cora@example.com')).status, 'waiting');
+  // An unconfirmed entry removed by staff goes back to unconfirmed, not onto the list.
+  const u = await signup({ name: 'Una Unconfirmed', email: 'una@example.com' }, { now: '2026-12-04T15:00:00Z' });
+  await rpc('admin_remove_waitlist', { p_id: (await waitRow('una@example.com')).id }, STAFF);
+  assert.equal((await signup({ name: 'Una Unconfirmed', email: 'una@example.com' }, { now: '2026-12-04T16:00:00Z' })).send, true);
+  assert.equal((await waitRow('una@example.com')).status, 'unverified');
+  assert.equal((await rpc('waitlist_verify', { p_token: u.token })).error, 'invalid_link');
+});
+
+test('waitlist: bad details are refused, and visitors cannot reach the sign-up function directly', async () => {
+  await fresh();
+  for (const p of [{ name: 'A', email: 'a@example.com' }, { name: 'No Email', email: 'nope' }, { name: 'x'.repeat(101), email: 'long@example.com' },
+    { name: 'Long Phone', email: 'lp@example.com', phone: '1'.repeat(31) }, {}]) {
+    assert.deepEqual(await signup(p), { ok: false, error: 'invalid_details' }, JSON.stringify(p));
+  }
+  for (const who of [{}, { email: 'someone@example.com' }]) {
+    await assert.rejects(rpc('waitlist_signup', { p: { name: 'Direct Caller', email: 'direct@example.com' }, p_ip: '1.2.3.4' }, who), { code: '42501' });
+    await assert.rejects(rpc('waitlist_send_failed', { p_email: 'direct@example.com' }, who), { code: '42501' });
+    await assert.rejects(rpc('rate_limit_key', { p_key: 'x', p_max: 1, p_window: '1 hour' }, who), { code: '42501' });
+  }
+  // The old one-step sign-up is gone.
+  assert.equal((await sql(`select count(*)::int c from pg_proc where proname = 'join_waitlist'`))[0].c, 0);
+  // A sign-up that was on the list before double opt-in is treated as unconfirmed by the migration.
+  const m = require('fs').readFileSync(require('path').join(__dirname, '..', 'supabase', 'migrations', '0008_waitlist_double_opt_in.sql'), 'utf8');
+  assert.match(m, /update waitlist set status = 'unverified' where status = 'waiting' and verified_at is null/);
 });
 
 test('an abandoned checkout releases its hold; a late payment with no spot left is flagged for refund', async () => {
