@@ -25,7 +25,7 @@
       // The snapshot cannot count sales, but it must still close the offer once the deadline has passed.
       if (fn === "get_site" && copy.founding && copy.founding.status && copy.founding.status.open) {
         var today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        if (today > copy.founding.deadline) copy.founding.status = Object.assign(copy.founding.status, { open: false, reason: "deadline", spots_left: 0 });
+        if (today > copy.founding.deadline) copy.founding.status = Object.assign(copy.founding.status, { open: false, reason: "deadline" });
       }
       return copy;
     }

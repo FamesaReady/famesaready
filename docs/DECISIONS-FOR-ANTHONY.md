@@ -40,7 +40,7 @@ The menu is **announced**: names and descriptions are public, and customers can 
 
 ## Questions the print raised while building
 
-1. **Does the 24 cap cover all plans, or only Founding 24?** The print says capacity is 24 founding customers (192 meals). Built as two settings: Founding 24 closes at 24 paid, and total active customers across all plans is also capped at 24. Spots left is the lower of the two. If Essential and Lifestyle customers should be allowed on top of the 24, raise the second number in Admin, Settings, Capacity.
+1. **Does the 24 cap cover all plans, or only Founding 24?** The print says capacity is 24 founding customers (192 meals). Built as two settings: Founding 24 closes at 24 paid, and total active customers across all plans is also capped at 24. Spots left (shown in Admin only) is the lower of the two. If Essential and Lifestyle customers should be allowed on top of the 24, raise the second number in Admin, Settings, Capacity.
 2. **What counts as Winnipeg?** Postal codes starting R2 or R3. Editable in Admin, Settings, Delivery.
 3. **When exactly does the Friday window close?** Friday 11:59 p.m. Winnipeg time. It opens Wednesday 12:00 a.m.
 4. **Tax.** No GST or PST is added anywhere. Prices are charged exactly as printed ($640, $140, $168, $216). Confirm the tax treatment with your accountant before taking payments.

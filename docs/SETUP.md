@@ -15,7 +15,7 @@ Already done:
 
 - **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`. It now sits in the Supabase organization "FAMESA" (owner `anthony@famesa.catering`); the address, keys and data did not change with the move.
-- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0007`. The live database was compared with these files and matches. Files `0008` and `0009` (waitlist email verification) are **not** applied yet; see step 4a.
+- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0009`, including waitlist email verification (step 4a, done and tested with a real sign-up). File `0010` (hide the Founding 24 spot count) is **not** applied yet; see step 4b.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
 - **Three server functions deployed** (first half of step 4): `payments`, `payment-webhook`, `send-emails`.
 - **Site address saved** in Admin, Settings, Brand (`site_url`), so emails and labels link to the live site.
@@ -38,7 +38,7 @@ One note on Netlify: on its free plan Netlify adds its own small badge script to
 This is already done for project `nesuzpwxewpwiffzzlsy`. The steps are kept here in case the project is ever rebuilt.
 
 1. Create a project at supabase.com. Pick the **Canada (Central)** region so customer data stays in Canada.
-2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0009_waitlist_retire_direct_join.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
+2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0010_hide_founding_spot_count.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a); `0010` keeps the Founding 24 spot count out of public view (step 4b). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
 3. Open **Advisors, Security** and confirm there are no warnings about tables without row level security. Every table is locked; the website can only call the listed database functions. The advisor will list two kinds of notice that are intended here: tables with row level security and no policies (that is the lock), and functions the website is allowed to call.
 
 ## 2. Turn on sign-in by emailed code
@@ -144,6 +144,20 @@ The parts: database files `0008` and `0009`, the `waitlist` server function, and
 Anyone who joined the waitlist before step 1 never confirmed an address, so step 1 moves them to "Not confirmed yet". They stay in the table. They join the list when they fill in the form again and open the link.
 
 Limits, so the form cannot be used to send a flood of email from `anthony@famesa.catering`: 6 sign-ups an hour from one network address, one email a minute and 3 a day to one email address, and 80 verification emails a day in total. These numbers are in `0008_waitlist_double_opt_in.sql`.
+
+## 4b. The Founding 24 spot count is private
+
+Visitors are not shown how many Founding 24 spots are left. The home page, the order bar and checkout say when the offer ends ("Ends December 27, 2026, or when all 24 spots are taken") and, once it has closed, that it is closed. The count is in **Admin, Dashboard** only.
+
+The limit is still enforced on the server: checkout refuses a Founding 24 order once the last spot is paid for, and the offer page switches to closed.
+
+Database file `0010_hide_founding_spot_count.sql` removes the count from the data the public pages load, so it cannot be read from the browser or the API either. Go live in this order, so no visitor sees a broken counter:
+
+1. **Publish the site change** by merging it into `main`. The new pages no longer use the count.
+2. **Wait 15 minutes.** Browsers keep the site's scripts for up to 10 minutes.
+3. **Run `supabase/migrations/0010_hide_founding_spot_count.sql`** in the Supabase **SQL Editor**.
+
+What a visitor can still work out: the limit itself (24, part of the offer), whether the offer is open, and, by trying to check out when the last spots are all being paid for, that it is nearly full. A paying Founding 24 member sees their own member number in their confirmation and account.
 
 ## 5. The website on Netlify (done)
 

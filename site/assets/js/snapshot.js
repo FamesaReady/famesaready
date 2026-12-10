@@ -95,11 +95,9 @@ window.FAMESA_SNAPSHOT = {
     }
    ],
    "status": {
-    "cap": 24,
     "open": true,
     "reason": null,
-    "deadline": "2026-12-27",
-    "spots_left": 24
+    "deadline": "2026-12-27"
    },
    "enabled": true,
    "deadline": "2026-12-27",

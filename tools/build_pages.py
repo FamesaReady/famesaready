@@ -49,7 +49,7 @@ page("index.html", "Winnipeg's premium everyday meals", DESC, """    <section cl
         <span class="eyebrow skeleton" id="teaser">&nbsp;</span>
         <h1 class="skeleton" id="headline">&nbsp;</h1>
         <p class="lead" id="sub"></p>
-        <div id="spots" aria-live="polite"></div>
+        <div id="offer-ends"></div>
       </div>
     </section>
 

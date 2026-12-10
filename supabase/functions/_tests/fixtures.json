@@ -94,11 +94,9 @@
         }
       ],
       "status": {
-        "cap": 24,
         "open": false,
         "reason": "deadline",
-        "deadline": "2026-12-27",
-        "spots_left": 0
+        "deadline": "2026-12-27"
       },
       "enabled": true,
       "deadline": "2026-12-27",

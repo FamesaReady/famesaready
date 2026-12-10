@@ -18,6 +18,8 @@ const person = (over = {}) => {
     city: 'Winnipeg', postal_code: 'R3C 0A' + (n % 10), delivery_notes: 'Side door', allergen_flags: [],
   }, over);
 };
+// Spots left as Admin sees them. Visitors cannot read this number (see the test for it below).
+const spotsLeft = async () => (await rpc('admin_dashboard', {}, STAFF)).founding.spots_left;
 async function paidCustomer(over = {}, now) {
   const p = person(over);
   if (!p.picks) {   // once a menu is published, checkout requires picks
@@ -116,12 +118,12 @@ test('out-of-area addresses are rejected before payment', async () => {
 test('#2 a spot counts only when payment is confirmed; payment is recorded once', async () => {
   await fresh();
   const c = await rpc('create_checkout', { p: person() });
-  assert.equal((await rpc('get_site')).founding.status.spots_left, 24, 'an unpaid checkout takes no spot');
+  assert.equal(await spotsLeft(), 24, 'an unpaid checkout takes no spot');
   const id = (await sql('select id from checkouts where token = $1', [c.checkout.token]))[0].id;
   const paid = await rpc('admin_mark_paid', { p_checkout: id, p_ref: 'ref-1' }, STAFF);
   assert.equal(paid.ok, true);
   assert.equal(paid.checkout.founding_number, 1);
-  assert.equal((await rpc('get_site')).founding.status.spots_left, 23);
+  assert.equal(await spotsLeft(), 23);
   const again = await rpc('confirm_payment', { p_token: c.checkout.token, p_gateway: 'manual', p_ref: 'ref-1', p_amount_cents: 64000 }, SVC);
   assert.equal(again.already, true);
   assert.equal((await sql('select count(*)::int c from subscriptions'))[0].c, 1);
@@ -141,7 +143,42 @@ test('a payment for the wrong amount is refused', async () => {
   const c = await rpc('create_checkout', { p: person() });
   const r = await rpc('confirm_payment', { p_token: c.checkout.token, p_gateway: 'x', p_ref: 'bad', p_amount_cents: 100 }, SVC);
   assert.equal(r.error, 'amount_mismatch');
-  assert.equal((await rpc('get_site')).founding.status.spots_left, 23);
+  assert.equal(await spotsLeft(), 23);
+  await sql(`update checkouts set status = 'cancelled' where status = 'open'`);
+});
+
+test('visitors cannot read how many Founding 24 spots are left', async () => {
+  await fresh();
+  const who = [{}, { email: 'visitor@example.com' }];   // not signed in, and signed in without being staff
+  const empty = await Promise.all(who.map(o => rpc('get_site', {}, o)));
+  for (let i = 0; i < 3; i++) await paidCustomer();
+  const held = await rpc('create_checkout', { p: person() });   // one more person is part-way through checkout
+  assert.equal(held.ok, true);
+  assert.equal(await spotsLeft(), 21, 'Admin still sees the count');
+  const dash = (await rpc('admin_dashboard', {}, STAFF)).founding;
+  assert.deepEqual([dash.cap, dash.paid, dash.held], [24, 3, 1]);
+
+  for (const [i, o] of who.entries()) {
+    const site = await rpc('get_site', {}, o);
+    assert.deepEqual(Object.keys(site.founding.status).sort(), ['deadline', 'open', 'reason']);
+    assert.equal(site.founding.status.open, true);
+    assert.equal(site.founding.cap, 24, 'the limit itself is part of the offer and stays public');
+    assert.doesNotMatch(JSON.stringify(site), /spots_left|"paid"|"held|capacity_left/);
+    assert.deepEqual(site, empty[i], 'what a visitor can read is the same with 0 or 3 spots taken');
+    await assert.rejects(rpc('founding_status', {}, o), /permission denied/);
+    await assert.rejects(rpc('admin_dashboard', {}, o), /permission denied|not_authorized/);
+    await assert.rejects(rpc('admin_customers', {}, o), /permission denied|not_authorized/);
+  }
+  const { api } = require('./lib');
+  const cl = await api.connect();
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      await cl.query(`set role ${role}`);
+      for (const t of ['subscriptions', 'checkouts', 'payments', 'orders']) {
+        await assert.rejects(cl.query(`select count(*) from ${t}`), /permission denied/);
+      }
+    }
+  } finally { await cl.query('reset role'); cl.release(); }
   await sql(`update checkouts set status = 'cancelled' where status = 'open'`);
 });
 
@@ -166,18 +203,18 @@ test('visitors cannot confirm their own payment or read tables', async () => {
 test('#2 #3 hard cap: the 25th buyer is offered the waitlist, never a spot', async () => {
   await fresh();
   for (let i = 0; i < 23; i++) await paidCustomer();
-  assert.equal((await rpc('get_site')).founding.status.spots_left, 1);
+  assert.equal(await spotsLeft(), 1);
   // Two people go for the last spot at the same moment.
   const [a, b] = await Promise.all([rpc('create_checkout', { p: person() }), rpc('create_checkout', { p: person() })]);
   const oks = [a, b].filter(x => x.ok), held = [a, b].filter(x => x.error === 'spots_held');
   assert.equal(oks.length, 1, 'exactly one gets the hold');
   assert.equal(held.length, 1, 'the other is told the last spot is being checked out');
-  assert.equal((await rpc('get_site')).founding.status.spots_left, 1, 'the hold is still not a paid spot');
+  assert.equal(await spotsLeft(), 1, 'the hold is still not a paid spot');
   const id = (await sql('select id from checkouts where token = $1', [oks[0].checkout.token]))[0].id;
   const paid = await rpc('admin_mark_paid', { p_checkout: id, p_ref: 'last' }, STAFF);
   assert.equal(paid.checkout.founding_number, 24);
+  assert.equal(await spotsLeft(), 0);
   const site = await rpc('get_site');
-  assert.equal(site.founding.status.spots_left, 0);
   assert.equal(site.founding.status.open, false);
   assert.equal(site.founding.status.reason, 'full');
   assert.equal((await rpc('create_checkout', { p: person() })).error, 'founding_full');
@@ -355,7 +392,6 @@ test('#3 Founding 24 closes automatically after December 27, 2026', async () => 
   const s = await rpc('get_site', {}, { now: after_ });
   assert.equal(s.founding.status.open, false);
   assert.equal(s.founding.status.reason, 'deadline');
-  assert.equal(s.founding.status.spots_left, 0);
   assert.equal((await rpc('create_checkout', { p: person() }, { now: after_ })).error, 'founding_closed');
   const reg = await rpc('create_checkout', { p: person({ founding: false }) }, { now: after_ });
   assert.equal(reg.checkout.total_cents, 16800, 'Weekly Ready at the regular price is still available');
