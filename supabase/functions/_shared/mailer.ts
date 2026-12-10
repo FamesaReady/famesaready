@@ -12,6 +12,20 @@ export interface SendResult { ok: boolean; ref: string | null; error: string | n
 
 export const NOT_CONFIGURED = "email provider not configured";
 
+/**
+ * The sender address: EMAIL_FROM when it is set, otherwise the brand name and support email from
+ * settings ("FAMESA Ready <anthony@famesa.catering>"). The domain must be verified in Resend.
+ */
+// deno-lint-ignore no-explicit-any
+export function senderFrom(emailFrom: string | null | undefined, site: any): string | null {
+  const explicit = String(emailFrom ?? "").trim();
+  if (explicit) return explicit;
+  const address = String(site?.brand?.support_email ?? "").trim();
+  if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(address)) return null;
+  const name = String(site?.brand?.name ?? "").replace(/[<>"\r\n]/g, "").trim();
+  return name ? `${name} <${address}>` : address;
+}
+
 export function mailerConfigured(env: MailerEnv): boolean {
   return Boolean(env.resendApiKey && env.from);
 }

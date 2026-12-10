@@ -210,8 +210,9 @@ page("waitlist.html", "Waitlist", "Join the FAMESA Ready waitlist. We email you 
           <div class="field"><label for="wl-email">Email</label><input type="email" id="wl-email" autocomplete="email" required></div>
           <div class="field"><label for="wl-phone">Phone</label><input type="tel" id="wl-phone" autocomplete="tel"></div>
           <div class="field"><label for="wl-plan">Plan you are interested in</label><select id="wl-plan"><option value="">Not sure yet</option></select></div>
+          <div class="hp-field" aria-hidden="true"><label for="wl-hp">Leave this field empty</label><input type="text" id="wl-hp" tabindex="-1" autocomplete="off"></div>
           <button class="btn btn--block" type="submit">Join the waitlist</button>
-          <p class="small muted">We use your details only to tell you when a spot opens. <a href="privacy.html">Privacy</a></p>
+          <p class="small muted">We will email you a link to confirm your email address. We use your details only to tell you when a spot opens. <a href="privacy.html">Privacy</a></p>
         </form>
         <div id="wl-done" hidden></div>
       </div>
@@ -241,7 +242,7 @@ page("privacy.html", "Privacy", "How FAMESA Ready handles your information.", ""
         <ul>
           <li>To cook, label and deliver your meals.</li>
           <li>To email you about your order: confirmations, your guides, order window reminders and delivery notices.</li>
-          <li>To tell you when a waitlist spot opens.</li>
+          <li>To tell you when a waitlist spot opens. You join the waitlist only after you click the link in the confirmation email we send you.</li>
         </ul>
         <p>We do not sell your information.</p>
         <h2>Payments</h2>

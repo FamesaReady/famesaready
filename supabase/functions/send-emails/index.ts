@@ -4,7 +4,7 @@
 // Deploy with --no-verify-jwt; the x-cron-secret header is the check.
 import { json, rpc } from "../_shared/db.ts";
 import { render } from "../_shared/emails.ts";
-import { mailerConfigured, type MailerEnv, NOT_CONFIGURED, sendEmail } from "../_shared/mailer.ts";
+import { mailerConfigured, type MailerEnv, NOT_CONFIGURED, sendEmail, senderFrom } from "../_shared/mailer.ts";
 import { timingSafeEqual } from "../_shared/stripe-signature.ts";
 
 const BATCH = 25;
@@ -17,7 +17,9 @@ Deno.serve(async (req) => {
   try {
     const tasks = await rpc("run_scheduled_tasks");
     // With no email provider set up, leave the queue untouched: emails wait instead of being marked failed.
-    if (!mailerConfigured({ resendApiKey: Deno.env.get("RESEND_API_KEY"), from: Deno.env.get("EMAIL_FROM"), replyTo: null })) {
+    // The sender is EMAIL_FROM, or the brand name and support email from settings when it is not set.
+    const from = senderFrom(Deno.env.get("EMAIL_FROM"), await rpc("get_site"));
+    if (!mailerConfigured({ resendApiKey: Deno.env.get("RESEND_API_KEY"), from, replyTo: null })) {
       console.error("send-emails:", NOT_CONFIGURED);
       return json({ ok: true, tasks, claimed: 0, sent: 0, failed: 0, provider_configured: false, errors: [] });
     }
@@ -32,7 +34,7 @@ Deno.serve(async (req) => {
     };
     const env: MailerEnv = {
       resendApiKey: Deno.env.get("RESEND_API_KEY"),
-      from: Deno.env.get("EMAIL_FROM"),
+      from,
       replyTo: Deno.env.get("EMAIL_REPLY_TO") || site?.brand?.support_email || null,
     };
     const configured = mailerConfigured(env);

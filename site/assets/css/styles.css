@@ -166,6 +166,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .checks label:has(input:checked) { border-color: var(--red); background: var(--warn-bg); }
 .form-msg { padding: 12px 14px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); border: 1px solid #f0c9c4; }
 .form-msg--ok { background: var(--green-soft); color: var(--green); border-color: #c9d8c4; }
+/* A field people never see. Only scripts fill it in, and those sign-ups are dropped. */
+.hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
 /* Account */
 .credit-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 8px; }

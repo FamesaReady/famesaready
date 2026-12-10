@@ -684,22 +684,34 @@
 
   // ---------------------------------------------------------------- waitlist
   async function viewWaitlist() {
-    const [list, st] = await Promise.all([F.rpc("admin_waitlist"), settings()]);
+    const [all, st] = await Promise.all([F.rpc("admin_waitlist"), settings()]);
     const planName = (slug) => { const p = (st.plans || []).filter((x) => x.slug === slug)[0]; return p ? p.name : slug || ""; };
+    // Double opt-in: only people who opened the link in the verification email are on the list.
+    const list = all.filter((w) => w.status !== "unverified"), pending = all.filter((w) => w.status === "unverified");
+    const contact = (w) => h("p", { class: "small" }, [h("a", { href: "mailto:" + w.email, text: w.email }), w.phone ? " \u00b7 " : null, w.phone ? h("a", { href: "tel:" + w.phone, text: w.phone }) : null]);
+    const remove = (w) => btn("Remove", async () => { if (confirm("Remove " + w.name + " from the waitlist?") && await act("admin_remove_waitlist", { p_id: w.id }, "Removed.")) render(); }, "btn--ghost");
     return [
       h("h1", { text: "Waitlist" }),
-      h("p", { class: "small muted", text: "The spot-open notice goes to one person at a time. It offers no discount and no added perks." }),
-      h("div", { class: "toolbar" }, btn("Waitlist CSV", () => csvDownload("waitlist.csv", ["Position", "Name", "Email", "Phone", "Plan interest", "Status", "Reason", "Joined", "Notified"],
-        list.map((w) => [w.position, w.name, w.email, w.phone, planName(w.plan_interest), w.status, w.reason, F.dateOf(w.created_at), w.notified_at ? F.dateOf(w.notified_at) : ""])), "btn--ghost")),
+      h("p", { class: "small muted", text: "Only people who confirmed their email address are on the waitlist. The spot-open notice goes to one person at a time. It offers no discount and no added perks." }),
+      h("div", { class: "toolbar" }, btn("Waitlist CSV", () => csvDownload("waitlist.csv", ["Position", "Name", "Email", "Phone", "Plan interest", "Status", "Reason", "Joined", "Email confirmed", "Notified"],
+        list.map((w) => [w.position, w.name, w.email, w.phone, planName(w.plan_interest), w.status, w.reason, F.dateOf(w.created_at), w.verified_at ? F.dateOf(w.verified_at) : "", w.notified_at ? F.dateOf(w.notified_at) : ""])), "btn--ghost")),
       list.length ? h("div", { class: "cards cards--2" }, list.map((w) => h("div", { class: "card" }, [
         h("h3", {}, [(w.position ? "#" + w.position + " " : "") + w.name + " ", pill(w.status, w.status === "waiting" ? "" : w.status === "converted" ? "pill--ok" : "pill--warn")]),
-        h("p", { class: "small" }, [h("a", { href: "mailto:" + w.email, text: w.email }), w.phone ? " \u00b7 " : null, w.phone ? h("a", { href: "tel:" + w.phone, text: w.phone }) : null]),
-        h("p", { class: "small muted", text: [w.plan_interest ? "Interested in " + planName(w.plan_interest) : null, "Joined " + F.dateOf(w.created_at), w.notified_at ? "Notified " + F.dateOf(w.notified_at) : null].filter(Boolean).join(" \u00b7 ") }),
+        contact(w),
+        h("p", { class: "small muted", text: [w.plan_interest ? "Interested in " + planName(w.plan_interest) : null, "Joined " + F.dateOf(w.created_at), w.verified_at ? "Confirmed " + F.dateOf(w.verified_at) : null, w.notified_at ? "Notified " + F.dateOf(w.notified_at) : null].filter(Boolean).join(" \u00b7 ") }),
         w.status === "waiting" ? h("div", { class: "actions" }, [
           btn("Send spot-open notice", async () => { if (confirm("Email " + w.name + " (" + w.email + ") that a spot has opened?") && await act("admin_notify_waitlist", { p_id: w.id }, "Notice queued for " + w.name + ".")) render(); }),
-          btn("Remove", async () => { if (confirm("Remove " + w.name + " from the waitlist?") && await act("admin_remove_waitlist", { p_id: w.id }, "Removed.")) render(); }, "btn--ghost")
+          remove(w)
         ]) : null
-      ]))) : h("p", { class: "muted", text: "Nobody is on the waitlist." })
+      ]))) : h("p", { class: "muted", text: "Nobody is on the waitlist." }),
+      pending.length ? h("h2", { text: "Not confirmed yet (" + pending.length + ")" }) : null,
+      pending.length ? h("p", { class: "small muted", text: "These people filled in the form but have not opened the link in their email. They are not counted and cannot be sent a notice. Filling in the form again sends them a new link." }) : null,
+      pending.length ? h("div", { class: "cards cards--2" }, pending.map((w) => h("div", { class: "card" }, [
+        h("h3", {}, [w.name + " ", pill("not confirmed", "pill--warn")]),
+        contact(w),
+        h("p", { class: "small muted", text: [w.plan_interest ? "Interested in " + planName(w.plan_interest) : null, "Signed up " + F.dateOf(w.created_at), w.verify_sent_at ? "Link emailed " + F.dateOf(w.verify_sent_at) : "No link emailed"].filter(Boolean).join(" \u00b7 ") }),
+        h("div", { class: "actions" }, [remove(w)])
+      ]))) : null
     ];
   }
 
