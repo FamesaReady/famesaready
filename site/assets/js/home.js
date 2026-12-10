@@ -1,4 +1,5 @@
-/* Home / Offer: sell Founding 24 before spots run out. Everything shown comes from get_site(). */
+/* Home / Offer: sell Founding 24 before it closes. Everything shown comes from get_site().
+   How many spots are left is never shown to visitors. That number is in Admin only. */
 document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var F = window.FAMESA, h = F.h;
@@ -10,16 +11,16 @@ document.addEventListener("DOMContentLoaded", function () {
     F.set("#headline", st.open ? f.headline : s.brand.positioning);
     F.set("#sub", (st.open ? s.brand.positioning + " " : "") + (s.brand.lines || []).join(" "));
 
-    // Live spots-left count: paid sign-ups only.
+    // When the offer ends. The limit is stated; how many spots are left is not.
     if (st.open) {
-      F.set("#spots", h("div", { class: "spots" }, [
-        h("strong", { text: st.spots_left + " of " + st.cap + " spots left" }),
-        h("span", { text: "Ends " + F.plainDate(st.deadline) + ", or when all " + st.cap + " are taken." })
+      F.set("#offer-ends", h("div", { class: "offer-ends" }, [
+        h("strong", { text: "Ends " + F.plainDate(st.deadline) }),
+        h("span", { text: "Or when all " + f.cap + " spots are taken, whichever comes first." })
       ]));
     } else if (st.reason === "full" || st.reason === "deadline") {
-      F.set("#spots", h("div", { class: "spots" }, [
+      F.set("#offer-ends", h("div", { class: "offer-ends" }, [
         h("strong", { text: f.name + " is closed." }),
-        h("span", { text: st.reason === "full" ? "All " + st.cap + " spots are taken." : "The offer ended " + F.plainDate(st.deadline) + "." })
+        h("span", { text: st.reason === "full" ? "All " + f.cap + " spots are taken." : "The offer ended " + F.plainDate(st.deadline) + "." })
       ]));
     }
 
@@ -67,7 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // One order button.
     var btn = F.$("#order-btn"), text = F.$("#bar-text");
     if (open) {
-      F.set(text, [f.name + ": " + F.money(f.upfront_cents) + " for " + f.commitment_weeks + " weeks", h("small", { text: st.spots_left + " of " + st.cap + " spots left" })]);
+      F.set(text, [f.name + ": " + F.money(f.upfront_cents) + " for " + f.commitment_weeks + " weeks", h("small", { text: "Ends " + F.plainDate(st.deadline) })]);
       btn.textContent = "Get my spot"; btn.href = "checkout.html?plan=" + encodeURIComponent(fp.slug) + "&founding=1";
     } else if (s.checkout_open && s.capacity_open) {
       var low = s.plans.reduce(function (m, p) { return Math.min(m, p.week_cents); }, Infinity);

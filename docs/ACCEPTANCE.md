@@ -5,7 +5,7 @@ What "tested" means here: automated tests run on this build against a real Postg
 | # | Checklist item | Result | Evidence |
 | --- | --- | --- | --- |
 | 1 | Founding 24 checkout in 3 steps, exactly $640 | Passes locally | Browser test on a phone-size screen: offer page, Pick meals, Address and delivery day, Pay, then a paid confirmation showing "Total paid $640 CAD" and "Founding 24 member #1". The payment row in the database is 64000 cents. The whole run took about one second automated; the print's target is under three minutes for a person. |
-| 2 | Spots-left counts paid sign-ups only; the 25th buyer gets the waitlist | Passes locally | An abandoned checkout leaves the count at 23 of 24. With 24 paid, the offer page shows closed, checkout has no Founding 24 option and offers the waitlist. Database test: 25 buyers checking out at once, exactly 24 succeed. A payment arriving after the last spot is taken is flagged for refund, never given a spot. |
+| 2 | A spot counts only when it is paid; the 25th buyer gets the waitlist | Passes locally | An abandoned checkout leaves the count at 23 of 24 (the count is read in Admin: visitors are not shown how many spots are left, and cannot read it from the database either). With 24 paid, the offer page shows closed, checkout has no Founding 24 option and offers the waitlist. Database test: 25 buyers checking out at once, exactly 24 succeed. A payment arriving after the last spot is taken is flagged for refund, never given a spot. |
 | 3 | Closes automatically at 24 paid or December 27, 2026 | Passes locally | Database tests for both. The date check uses Winnipeg time. No extension setting exists other than editing the deadline in Admin. |
 | 4 | Totals correct | Passes locally | Essential $132 + $8 = $140. Weekly Ready $160 + $8 = $168. Lifestyle $216, free delivery. Founding 24 $640 with free delivery for the first month, then $168. Totals are computed in the database; values sent from a browser are ignored, and a payment for the wrong amount is refused. |
 | 5 | Menu editor with 8 blank slots | Passes locally | A new month has 1 Champion slot, 3 New, 4 Seasonal (Vegan, Pasta, Land, Sea), all blank. Seasonal dishes carry over within a quarter. January 2027 is loaded with the eight supplied dishes. |
@@ -25,7 +25,7 @@ What "tested" means here: automated tests run on this build against a real Postg
 - One-tap "repeat my last week".
 - A second payment on an already-paid order is flagged for refund.
 - The seven groups of automated emails are each queued once, at the right time.
-- Dashboard: spots left, the week's orders, meals and revenue, retention at weeks 5, 8 and 12.
+- Dashboard: Founding 24 spots left (shown here only, never on the public site), the week's orders, meals and revenue, retention at weeks 5, 8 and 12.
 - Every page works at phone and desktop width with no sideways scrolling and no browser errors, with the same security headers Netlify will send.
 - With `config.js` still empty, the uploaded folder works as a coming-soon site: offer, plans, menu and guides show; ordering and the waitlist form stay closed.
 

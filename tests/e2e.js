@@ -73,9 +73,10 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
   await step('before a payment gateway is chosen: offer shows, checkout is closed, waitlist offered', async () => {
     const p = await page();
     await p.goto(BASE + '/');
-    await p.waitForSelector('.spots strong');
-    assert.match(await p.textContent('.spots strong'), /24 of 24 spots left/);
+    await p.waitForSelector('.offer-ends strong');
+    assert.match(await p.textContent('.offer-ends'), /Ends December 27, 2026.*when all 24 spots are taken/);
     const body = await p.textContent('body');
+    assert.doesNotMatch(body, /spots? left|\d+ of 24/i);   // how many spots are left is never shown to visitors
     assert.match(body, /Coming January 2027/);
     assert.doesNotMatch(body, /January 5/);           // operational date stays out of the teaser pages
     await p.goto(BASE + '/checkout.html');
@@ -125,6 +126,7 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.click('#order-btn');
     await p.waitForSelector('input[name=plan]');
     assert.equal(await p.isChecked('input[name=plan][value="weekly-ready|1"]'), true, 'Founding 24 is preselected from the offer page');
+    assert.doesNotMatch(await p.textContent('#step'), /spots? left|\d+ of 24/i);
     assert.equal(await p.locator('#progress li').count(), 3);
     await shot(p, 'checkout-1-plan');
     await p.click('#pick-next');
@@ -155,8 +157,9 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     const mail = (await lib.sql(`select template from email_outbox order by created_at`)).map((r) => r.template);
     assert.ok(mail.includes('payment_confirmation') && mail.includes('guides'), 'confirmation and guides emails queued: ' + mail);
     await p.goto(BASE + '/');
-    await p.waitForSelector('.spots strong');
-    assert.match(await p.textContent('.spots strong'), /23 of 24 spots left/);
+    await p.waitForSelector('.offer-ends strong');
+    assert.doesNotMatch(await p.textContent('body'), /spots? left|\d+ of 24/i);   // a sale does not change what visitors see
+    assert.equal((await lib.rpc('admin_dashboard', {}, STAFF)).founding.spots_left, 23);
     await p.context().close();
   });
 
@@ -169,8 +172,8 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.click('#co-submit');
     await p.waitForSelector('#pay');
     await p.goto(BASE + '/');
-    await p.waitForSelector('.spots strong');
-    assert.match(await p.textContent('.spots strong'), /23 of 24 spots left/);
+    await p.waitForSelector('.offer-ends strong');
+    assert.equal((await lib.rpc('admin_dashboard', {}, STAFF)).founding.spots_left, 23);
     await lib.sql(`update checkouts set status = 'cancelled' where status = 'open'`);
     await p.context().close();
   });
@@ -373,8 +376,8 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     for (let i = have; i < 24; i++) await paidViaApi();
     const p = await page();
     await p.goto(BASE + '/');
-    await p.waitForSelector('.spots strong');
-    assert.match(await p.textContent('.spots'), /closed/i);
+    await p.waitForSelector('.offer-ends strong');
+    assert.match(await p.textContent('.offer-ends'), /Founding 24 is closed.*All 24 spots are taken/);
     await shot(p, 'home-founding-full');
     await p.goto(BASE + '/checkout.html?plan=weekly-ready&founding=1');
     await p.waitForSelector('#step h1');
@@ -390,7 +393,8 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     const p = await page();
     await p.route('**/assets/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.FAMESA_CONFIG = { SUPABASE_URL: "", SUPABASE_KEY: "" };' }));
     let calls = 0; p.on('request', (q) => { if (/\/rest\/v1\/|\/auth\/v1\//.test(q.url())) calls += 1; });
-    await p.goto(BASE + '/'); await p.waitForSelector('.spots strong');
+    await p.goto(BASE + '/'); await p.waitForSelector('.offer-ends strong');
+    assert.doesNotMatch(await p.textContent('body'), /spots? left|\d+ of 24/i);
     assert.match(await p.textContent('#main'), /Founding 24/);
     assert.match(await p.textContent('#main'), /\$640/);
     await p.goto(BASE + '/menu.html'); await p.waitForSelector('.dish');

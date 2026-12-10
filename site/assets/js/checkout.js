@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var s = S.site, f = s.founding, fp = s.plans.filter(function (p) { return p.founding; })[0];
     var options = [];
     if (foundingOpen()) options.push({ key: fp.slug + "|1", plan: fp, founding: true, title: f.name + ": " + fp.name,
-      detail: fp.meals_per_week + " meals a week for " + f.commitment_weeks + " weeks, paid upfront. Free delivery for the first month. " + f.status.spots_left + " of " + f.status.cap + " spots left.",
+      detail: fp.meals_per_week + " meals a week for " + f.commitment_weeks + " weeks, paid upfront. Free delivery for the first month.",
       amount: F.money(f.upfront_cents) });
     s.plans.forEach(function (p) {
       options.push({ key: p.slug + "|0", plan: p, founding: false, title: p.name,
