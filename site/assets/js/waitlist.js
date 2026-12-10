@@ -76,7 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!ok) { (name.getAttribute("aria-invalid") === "true" ? name : email).focus(); return; }
     var btn = ev.target.querySelector("button[type=submit]"); btn.disabled = true;
     var sentTo = email.value.trim();
-    F.sb.functions.invoke("waitlist", { body: { name: name.value, email: sentTo, phone: F.$("#wl-phone").value, plan_interest: F.$("#wl-plan").value, reason: reason, hp: F.$("#wl-hp").value } }).then(function (res) {
+    F.sb.functions.invoke("waitlist", { body: { name: name.value, email: sentTo, phone: F.$("#wl-phone").value, plan_interest: F.$("#wl-plan").value, reason: reason, hp: (F.$("#wl-hp") || {}).value || "" } }).then(function (res) {
       btn.disabled = false;
       var r = res.data;
       if (res.error || !r) {   // the email service is not set up, or the email could not be sent
