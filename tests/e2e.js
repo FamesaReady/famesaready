@@ -97,6 +97,17 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     assert.doesNotMatch(t, /Contains: /);     // no allergen claims until Anthony declares them
     await shot(p, 'menu-january-announced');
     await clean(p, 'announced menu');
+    // Published with names alone: dishes show, with no ingredient line and no allergen claim.
+    assert.equal((await lib.rpc('admin_publish_menu', { p_month: '2027-01-01', p_publish: true }, STAFF)).ok, true);
+    await p.goto(BASE + '/menu.html');
+    await p.waitForSelector('.dish .contains');
+    const pt = await p.textContent('#main');
+    assert.equal(await p.locator('.dish').count(), 8);
+    assert.equal(await p.locator('.dish .contains', { hasText: 'Allergens: not listed for this dish. If you have a food allergy, ask us before you order.' }).count(), 8);
+    assert.doesNotMatch(pt, /Contains: |Ingredients:/);
+    await shot(p, 'menu-january-published-names-only');
+    await clean(p, 'menu published with names only');
+    await lib.sql(`update menus set status = 'announced', published_at = null where month = '2027-01-01'`);
     await p.context().close();
   });
 

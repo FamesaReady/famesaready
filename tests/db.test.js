@@ -758,7 +758,7 @@ test('the guides email waits until every guide is written; failed emails can be 
   assert.equal((await sql(`select count(*)::int n from email_outbox where status = 'pending' and attempts = 0`))[0].n, 1);
 });
 
-test('January 2027 menu: announced with the eight supplied dishes; cannot be picked or published until allergens are declared', async () => {
+test('January 2027 menu: announced with the eight supplied dishes; publishes with names alone and makes no allergen claim', async () => {
   await fresh();
   await sql(require('fs').readFileSync(__dirname + '/../supabase/migrations/0007_january_2027_menu.sql', 'utf8'));
   const menu = await rpc('get_menu');
@@ -772,14 +772,28 @@ test('January 2027 menu: announced with the eight supplied dishes; cannot be pic
   assert.equal(ctx.menu, null); assert.equal(ctx.menu_announced, true);
   const c = await rpc('create_checkout', { p: person() });      // sign-up works; picks come later
   assert.equal(c.ok, true); assert.equal(c.checkout.picks_later, true);
-  const pub = await rpc('admin_publish_menu', { p_month: '2027-01-01', p_publish: true }, STAFF);
-  assert.equal(pub.error, 'incomplete'); assert.equal(pub.missing.length, 8);
   // Announce needs all eight names; a draft is not public.
   assert.equal((await rpc('admin_announce_menu', { p_month: '2027-01-01', p_announce: false }, STAFF)).ok, true);
   assert.equal(await rpc('get_menu'), null);
   await sql(`update dishes set name = '' where slot = 'new_3'`);
   assert.equal((await rpc('admin_announce_menu', { p_month: '2027-01-01', p_announce: true }, STAFF)).error, 'incomplete');
   await assert.rejects(rpc('admin_announce_menu', { p_month: '2027-01-01', p_announce: true }, { email: 'someone@example.com' }));
+  // Publishing needs a name in every slot, and nothing more.
+  let pub = await rpc('admin_publish_menu', { p_month: '2027-01-01', p_publish: true }, STAFF);
+  assert.equal(pub.error, 'incomplete'); assert.deepEqual(pub.missing.map((m) => [m.slot, m.missing]), [['new_3', 'name']]);
+  await sql(`update dishes set name = 'Pesto Penne' where slot = 'new_3'`);
+  await assert.rejects(rpc('admin_publish_menu', { p_month: '2027-01-01', p_publish: true }, { email: 'someone@example.com' }));
+  pub = await rpc('admin_publish_menu', { p_month: '2027-01-01', p_publish: true }, STAFF);
+  assert.equal(pub.ok, true);
+  assert.equal(pub.notes.length, 8, 'staff are told which dishes customers see without details');
+  assert.equal(pub.notes[0].missing, 'ingredients, allergen declaration, eat-first guidance');
+  assert.equal(pub.notes.find((n) => n.slot === 'seasonal_sea').missing, 'ingredients, allergen declaration');
+  const live = await rpc('get_menu');
+  assert.equal(live.announced, undefined); assert.equal(live.dishes.length, 8);
+  assert.ok(live.dishes.every((d) => d.contains === null && d.allergens_declared === false && d.ingredients === '' && d.allergens.length === 0),
+    'nothing is guessed: no ingredient list and no allergen statement on any dish');
+  assert.equal((await rpc('get_checkout_context')).menu.dishes.length, 8, 'customers can pick from the published menu');
+  assert.deepEqual((await sql(`select detail->'published_without' as d from audit_log where action = 'menu_published'`))[0].d.length, 8);
 });
 
 test('admin: addresses show the street with or without a unit; a reused payment reference is refused cleanly; dashboard shows the week being cooked', async () => {

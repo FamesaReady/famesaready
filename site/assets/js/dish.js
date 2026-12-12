@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", function () {
       h("h1", { text: d.name, style: "margin-top:12px;font-size:2rem" }),
       d.description ? h("p", { class: "lead", text: d.description }) : null,
       h("div", { class: "card stack", style: "margin-top:16px" }, [
-        h("p", {}, [h("b", { text: "Ingredients: " }), d.ingredients]),
+        d.ingredients ? h("p", {}, [h("b", { text: "Ingredients: " }), d.ingredients]) : null,
         h("p", { class: "contains", style: "font-weight:600", text: F.containsLine(d) }),
         d.eat_first ? h("p", {}, [h("b", { text: "Eat first: " }), d.eat_first.label + " (" + d.eat_first.text.toLowerCase() + ")"]) : null,
         isDate(made) ? h("p", {}, [h("b", { text: "Made: " }), F.plainDate(made)]) : null,
