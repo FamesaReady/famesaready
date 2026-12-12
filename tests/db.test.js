@@ -182,6 +182,27 @@ test('visitors cannot read how many Founding 24 spots are left', async () => {
   await sql(`update checkouts set status = 'cancelled' where status = 'open'`);
 });
 
+test('the schedule secret is checked by the server only; visitors cannot read or test it', async () => {
+  const secret = 'c'.repeat(64);
+  await sql(`insert into server_secrets(name, value) values ('cron', $1)
+             on conflict (name) do update set value = excluded.value`, [secret]);
+  assert.equal(await rpc('cron_secret_ok', { p_secret: secret }, SVC), true);
+  assert.equal(await rpc('cron_secret_ok', { p_secret: 'd'.repeat(64) }, SVC), false);
+  assert.equal(await rpc('cron_secret_ok', { p_secret: 'short' }, SVC), false);
+  assert.equal(await rpc('cron_secret_ok', { p_secret: null }, SVC), false);
+  for (const o of [{}, { email: 'visitor@example.com' }, STAFF]) {
+    await assert.rejects(rpc('cron_secret_ok', { p_secret: secret }, o), /permission denied/);
+  }
+  const { api } = require('./lib');
+  const cl = await api.connect();
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      await cl.query(`set role ${role}`);
+      await assert.rejects(cl.query('select * from server_secrets'), /permission denied/);
+    }
+  } finally { await cl.query('reset role'); cl.release(); }
+});
+
 test('visitors cannot confirm their own payment or read tables', async () => {
   const c = await rpc('create_checkout', { p: person() });
   await assert.rejects(rpc('confirm_payment', { p_token: c.checkout.token, p_gateway: 'x', p_ref: 'y', p_amount_cents: 64000 }), /permission denied/);

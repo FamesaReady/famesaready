@@ -1,18 +1,17 @@
 // send-emails: run on a schedule (every 5 minutes).
 // 1. run_scheduled_tasks() queues the timed emails (order window, reminders, check-in, credit).
 // 2. outbox_claim() takes a batch, each email is rendered and sent, outbox_done() records the result.
-// Deploy with --no-verify-jwt; the x-cron-secret header is the check.
+// Deploy with --no-verify-jwt; the x-cron-secret header is the check (see _shared/cron.ts).
+import { cronAuthorized } from "../_shared/cron.ts";
 import { json, rpc } from "../_shared/db.ts";
 import { render } from "../_shared/emails.ts";
 import { mailerConfigured, type MailerEnv, NOT_CONFIGURED, sendEmail, senderFrom } from "../_shared/mailer.ts";
-import { timingSafeEqual } from "../_shared/stripe-signature.ts";
 
 const BATCH = 25;
 
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("CRON_SECRET");
   const given = req.headers.get("x-cron-secret") ?? "";
-  if (!secret || !timingSafeEqual(given, secret)) return json({ error: "unauthorized" }, 401);
+  if (!(await cronAuthorized(given, Deno.env.get("CRON_SECRET"), rpc))) return json({ error: "unauthorized" }, 401);
 
   try {
     const tasks = await rpc("run_scheduled_tasks");
