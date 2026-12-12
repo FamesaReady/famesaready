@@ -29,7 +29,9 @@ The eight dishes were loaded exactly as written on the carousel:
 | Seasonal, Land | BBQ Pulled Pork | Mashed Potatoes and Roasted Winter Vegetables |
 | Seasonal, Sea | Miso Salmon | with Sweet Potato Mash and Roasted Balsamic Brussels |
 
-The menu is **announced**: names and descriptions are public, and customers can sign up. Meal picking opens when the menu is **published**, which needs the following on every dish. None of it was on the carousel, and none of it was guessed:
+The menu is **announced**: names and descriptions are public, and customers can sign up. Meal picking opens when the menu is **published**.
+
+**Decided December 12, 2026: the carousel text is enough to publish.** Publishing needs a name in every slot and nothing else. The details below were not on the carousel and were not guessed, so they stay blank until you enter them. A dish with no allergen declaration shows customers "Allergens: not listed for this dish. If you have a food allergy, ask us before you order." and shows no ingredient line. When you publish, Admin tells you how many dishes are in that state. Still worth adding in the Menu editor:
 
 1. **Ingredients** (full list, for the menu page and the container label).
 2. **Allergens.** Tick each priority allergen, or confirm there are none. The site makes no allergen statement about a dish until you do.
@@ -48,7 +50,7 @@ The menu is **announced**: names and descriptions are public, and customers can 
 6. **The FAMESA Ready logo.** Taken from the menu carousel PDF and used in the site header. That copy is small (about 440 pixels wide). Send the original logo file and it can be swapped in for a sharper result. The logo carries the line "Beyond Nutrition"; the site copy does not use that line anywhere else. The FAMESA Family Table logo appears only in the private dining credit section, labelled as a separate service.
 7. **Family Table link.** The print allows one clearly labelled link once live. It is blank now; add the address in Admin, Settings, Brand and the link appears. Until then "Book a private dinner" opens an email to you.
 8. **Guide text.** The three guides exist with titles and no body. They need your content.
-9. **Allergen list.** Health Canada's priority allergens are offered as tick boxes. Every dish must have its allergens declared before the menu can be published.
+9. **Allergen list.** Health Canada's priority allergens are offered as tick boxes. A dish makes no allergen statement until you declare its allergens; until then customers are told the allergens are not listed and to ask before ordering.
 10. **Email sender.** Resend is wired in as the email provider. It is a suggestion; any provider can be swapped in one file.
 
 ## Built exactly as the print says

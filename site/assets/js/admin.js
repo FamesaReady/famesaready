@@ -550,7 +550,7 @@
     statusPill.id = "menu-status";
     out.push(h("div", { class: "card", style: "margin-top:16px" }, [
       h("h2", {}, [mName + " ", statusPill]),
-      h("p", { class: "small muted", text: "Announcing shows dish names and descriptions on the public menu page. Publishing (ingredients and an allergen declaration on every dish) opens meal picking." }),
+      h("p", { class: "small muted", text: "Announcing shows dish names and descriptions on the public menu page. Publishing opens meal picking and needs a name in every slot. A dish with no allergen declaration shows \"Allergens: not listed for this dish\" to customers." }),
       h("div", { class: "grid-fields" }, [
         field("Label for the first slot", champ, "Shown on the menu in place of \"Champion\" while no dish has earned that slot yet.")]),
       h("div", { class: "actions" }, [
@@ -563,7 +563,11 @@
         }, "btn--ghost") : null,
         menu.status === "published"
           ? btn("Unpublish menu", () => { if (confirm("Unpublish " + mName + "? Customers will not be able to pick until it is published again.")) setStatus("admin_publish_menu", false, "Menu unpublished.", ""); }, "btn--ghost")
-          : btn("Publish menu", () => setStatus("admin_publish_menu", true, "Menu published.", "Not published. These slots are incomplete:"))
+          : btn("Publish menu", () => {
+              const thin = menu.dishes.filter((d) => d.name && (!d.ingredients || !d.allergens_declared));
+              if (thin.length && !confirm("Publish " + mName + "?\n\n" + thin.length + " of " + menu.dishes.length + " dishes have no ingredient list or no allergen declaration. Customers can still pick them, and will see \"Allergens: not listed for this dish\".\n\nPublish anyway?")) return;
+              setStatus("admin_publish_menu", true, "Menu published.", "Not published. Every slot needs a dish name:");
+            })
       ]), missingBox
     ]));
 

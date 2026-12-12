@@ -15,7 +15,7 @@ Already done:
 
 - **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`. It now sits in the Supabase organization "FAMESA" (owner `anthony@famesa.catering`); the address, keys and data did not change with the move.
-- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0011`. That includes waitlist email verification (step 4a, tested with a real sign-up), the private Founding 24 spot count (step 4b) and the secret for the five-minute schedule.
+- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0012`. That includes waitlist email verification (step 4a, tested with a real sign-up), the private Founding 24 spot count (step 4b) and the secret for the five-minute schedule.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
 - **Four server functions deployed** (step 4): `payments`, `payment-webhook`, `send-emails`, `waitlist`.
 - **Email sending set up**: the Resend key is saved as the `RESEND_API_KEY` function secret, and a real waitlist confirmation email arrived at `anthony@famesa.catering`.
@@ -25,8 +25,8 @@ Already done:
 
 Still to do, in this order:
 
-1. Step 6: sign in at `/admin/` with `anthony@famesa.catering`, finish the January 2027 dishes (ingredients, allergens, eat-first, best-before) and publish the menu, and write the three guides.
-2. Step 7: choose how customers pay. **Checkout stays closed until this is done.**
+1. Step 6: sign in at `/admin/` with `anthony@famesa.catering`, publish the January 2027 menu (dish names are enough to publish; ingredients, allergens, eat-first and best-before can be added before or after), and write the three guides.
+2. Step 7: open checkout. e-Transfer was chosen on December 12, 2026 and the payment instructions customers see are already saved. Checkout stays closed until the gateway in Admin, Settings, Payment is switched from "Not chosen yet" to "Manual: staff confirm each payment".
 3. Step 8: one real test purchase.
 
 Until step 2 is done visitors see the offer and can join the waitlist, but cannot order. No payment account has been created.
@@ -40,7 +40,7 @@ One note on Netlify: on its free plan Netlify adds its own small badge script to
 This is already done for project `nesuzpwxewpwiffzzlsy`. The steps are kept here in case the project is ever rebuilt.
 
 1. Create a project at supabase.com. Pick the **Canada (Central)** region so customer data stays in Canada.
-2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0011_scheduler_secret.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a); `0010` keeps the Founding 24 spot count out of public view (step 4b); `0011` makes the secret for the five-minute schedule (step 4). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
+2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0012_publish_with_names.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a); `0010` keeps the Founding 24 spot count out of public view (step 4b); `0011` makes the secret for the five-minute schedule (step 4). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
 3. Open **Advisors, Security** and confirm there are no warnings about tables without row level security. Every table is locked; the website can only call the listed database functions. The advisor will list two kinds of notice that are intended here: tables with row level security and no policies (that is the lock), and functions the website is allowed to call.
 
 ## 2. Turn on sign-in by emailed code
@@ -177,7 +177,7 @@ Without GitHub, the site can also be uploaded by hand: drag the `site` folder (t
 
 1. Open `/admin/` on the live site and sign in with a staff email.
 2. The Dashboard shows a launch checklist. Checkout stays closed until a payment gateway is chosen, so the site is safe to publish before then: visitors see the offer and can join the waitlist.
-3. In the Menu editor, open January 2027. The eight dishes are already there and announced on the public menu page. Add ingredients, allergens, eat-first guidance and best-before days to each, then publish. Publishing is what lets customers pick meals.
+3. In the Menu editor, open January 2027. The eight dishes are already there and announced on the public menu page. Publish when you want meal picking to open. A name in every slot is all that publishing needs (file `0012`). Ingredients, allergens, eat-first guidance and best-before days can be added to each dish at any time; until a dish has its allergens declared, customers see "Allergens: not listed for this dish. If you have a food allergy, ask us before you order." Labels still need ingredients and best-before days before they print cleanly. Publishing is what lets customers pick meals.
 4. Write the three guides (Settings, Guides). The guides email is held until all three have text, so nobody receives an empty guide.
 
 ## 7. Choosing how customers pay

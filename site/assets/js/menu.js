@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
   Promise.all([F.site(), F.rpc("get_menu")]).then(function (r) {
     var s = r[0], menu = r[1];
     if (menu && menu.announced && menu.dishes.length) {
-      // Announced: names and descriptions are public. Ingredients and allergens follow before ordering opens.
+      // Announced: names and descriptions are public. Picking opens when the menu is published.
       F.set("#menu-title", F.monthName(menu.month) + ": eight dishes, all month.");
       F.set("#menu", [
         h("div", { class: "grid grid--2" }, menu.dishes.map(function (d) {
@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
             d.description ? h("p", { class: "meta", text: d.description }) : null
           ]);
         })),
-        h("p", { class: "small muted", style: "margin-top:16px", text: "Full ingredients and a Contains line for every dish are posted here before meal picking opens." })
+        h("p", { class: "small muted", style: "margin-top:16px", text: "Ingredients and allergen details are added here as they are confirmed. If you have a food allergy, ask us before you order." })
       ]);
     } else if (menu && menu.dishes.length) {
       F.set("#menu-title", F.monthName(menu.month) + ": eight dishes, all month.");

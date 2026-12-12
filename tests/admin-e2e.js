@@ -460,9 +460,9 @@ async function seed() {
       await page.getByText('Not announced. Every slot needs a dish name:').waitFor();
       assert.equal(await page.locator('#publish-missing li').count(), 3, 'champion, new 2 and new 3 have no name');
       await page.getByRole('button', { name: 'Publish menu' }).click();
-      await page.getByText('Not published. These slots are incomplete:').waitFor();
-      assert.equal(await page.locator('#publish-missing li').count(), 3, 'champion, new 2 and new 3 are incomplete');
-      assert.match(await page.locator('#publish-missing li').first().innerText(), /missing name, ingredients, allergen declaration, eat-first guidance/);
+      await page.getByText('Not published. Every slot needs a dish name:').waitFor();
+      assert.equal(await page.locator('#publish-missing li').count(), 3, 'champion, new 2 and new 3 have no name');
+      assert.match(await page.locator('#publish-missing li').first().innerText(), /missing name$/);
       await shot(page, '11-menu-feb');
       for (const slot of ['champion', 'new_2', 'new_3']) {
         const g = page.locator(`form[data-slot="${slot}"]`);
@@ -479,6 +479,15 @@ async function seed() {
       await page.getByRole('button', { name: 'Withdraw announcement' }).click();
       await toast(page, 'Announcement withdrawn.');
       await page.locator('#menu-status', { hasText: 'draft' }).waitFor();
+      assert.equal((await sql(`select status from menus where month = '2027-02-01'`))[0].status, 'draft');
+      // Names alone are enough to publish. Staff are warned about the dishes with no details first.
+      await page.getByRole('button', { name: 'Publish menu' }).click();
+      await toast(page, 'Menu published.');
+      await page.locator('#menu-status', { hasText: 'published' }).waitFor();
+      assert.ok(dialogs.some((d) => /^confirm: Publish February 2027\?/.test(d)), dialogs.slice(-3).join(' | '));
+      assert.equal((await sql(`select status from menus where month = '2027-02-01'`))[0].status, 'published');
+      await page.getByRole('button', { name: 'Unpublish menu' }).click();
+      await toast(page, 'Menu unpublished.');
       assert.equal((await sql(`select status from menus where month = '2027-02-01'`))[0].status, 'draft');
     });
     await step('menu editor: champion ranking uses orders and carries in one click', async () => {

@@ -157,7 +157,7 @@
   };
 
   // ---------------------------------------------------------------- dishes
-  F.containsLine = function (dish) { return dish.contains ? "Contains: " + dish.contains : "Allergens: not yet declared"; };
+  F.containsLine = function (dish) { return dish.contains ? "Contains: " + dish.contains : "Allergens: not listed for this dish. If you have a food allergy, ask us before you order."; };
 
   // One dish card. opts: { qty, onChange, max, myAllergens } adds a stepper for picking.
   F.dishCard = function (dish, opts) {
@@ -169,9 +169,10 @@
       F.h("div", {}, [F.h("span", { class: "tag" + (dish.slot === "champion" ? " tag--red" : ""), text: dish.slot_label })]),
       F.h("h3", { text: dish.name }),
       dish.description ? F.h("p", { class: "meta", text: dish.description }) : null,
-      F.h("p", { class: "meta" }, [F.h("b", { text: "Ingredients: " }), dish.ingredients]),
+      dish.ingredients ? F.h("p", { class: "meta" }, [F.h("b", { text: "Ingredients: " }), dish.ingredients]) : null,
       F.h("p", { class: "meta contains", text: F.containsLine(dish) }),
       match.length ? F.h("p", { class: "allergy-match", role: "note", text: "Matches an allergy you saved. Please check before picking." }) : null,
+      !match.length && (opts.myAllergens || []).length && !dish.contains ? F.h("p", { class: "allergy-match", role: "note", text: "You saved an allergy and this dish has no allergen list. Ask us before picking." }) : null,
       dish.eat_first ? F.h("p", { class: "meta" }, [F.h("b", { text: "Eat first: " }), dish.eat_first.label + " (" + dish.eat_first.text.toLowerCase() + ")"]) : null,
       dish.calories ? F.h("p", { class: "meta small", text: [dish.calories + " cal", dish.protein_g != null ? dish.protein_g + " g protein" : null, dish.carbs_g != null ? dish.carbs_g + " g carbs" : null, dish.fat_g != null ? dish.fat_g + " g fat" : null].filter(Boolean).join(" · ") }) : null
     ];
