@@ -5,29 +5,31 @@ The platform has two parts.
 | Part | Where it runs | What it is |
 | --- | --- | --- |
 | The website | Netlify | The `site` folder. Plain HTML, CSS and JavaScript. Drag and drop to upload. |
-| The back end | Supabase | The database (all the rules: prices, the 24-spot cap, order windows), customer sign-in, and three small server functions for payment and email. |
+| The back end | Supabase | The database (all the rules: prices, the 24-spot cap, order windows), customer sign-in, and four small server functions for payment, email and the waitlist. |
 
 The website holds no prices, dates or offer text of its own. It reads them from the database, so one edit in Admin changes every page.
 
-## Where things stand (December 9, 2026)
+## Where things stand (December 10, 2026)
 
 Already done:
 
 - **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`. It now sits in the Supabase organization "FAMESA" (owner `anthony@famesa.catering`); the address, keys and data did not change with the move.
-- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0009`, including waitlist email verification (step 4a, done and tested with a real sign-up). File `0010` (hide the Founding 24 spot count) is **not** applied yet; see step 4b.
+- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0011`. That includes waitlist email verification (step 4a, tested with a real sign-up), the private Founding 24 spot count (step 4b) and the secret for the five-minute schedule.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
-- **Three server functions deployed** (first half of step 4): `payments`, `payment-webhook`, `send-emails`.
+- **Four server functions deployed** (step 4): `payments`, `payment-webhook`, `send-emails`, `waitlist`.
+- **Email sending set up**: the Resend key is saved as the `RESEND_API_KEY` function secret, and a real waitlist confirmation email arrived at `anthony@famesa.catering`.
+- **Five-minute schedule running** (step 4): the database calls `send-emails` every five minutes. It opens and closes order windows, queues reminders and sends queued emails.
+- **Sign-in by emailed code works** on the live project (one test address has signed in). The staff address has not signed in at `/admin/` yet.
 - **Site address saved** in Admin, Settings, Brand (`site_url`), so emails and labels link to the live site.
 
 Still to do, in this order:
 
-1. Step 2a (done apart from creating a Resend API key), then step 2: turn on sign-in by emailed code. **Until this is done nobody can sign in, including staff at `/admin/`.**
-2. Step 4a: switch the waitlist to email verification. It needs the same Resend API key.
-3. Step 4, second half: set the function secrets and the five-minute schedule.
-4. Steps 6 to 8: first sign-in, payment choice, one real test run.
+1. Step 6: sign in at `/admin/` with `anthony@famesa.catering`, finish the January 2027 dishes (ingredients, allergens, eat-first, best-before) and publish the menu, and write the three guides.
+2. Step 7: choose how customers pay. **Checkout stays closed until this is done.**
+3. Step 8: one real test purchase.
 
-A Resend account exists with `famesa.catering` added (step 2a). No payment account has been created. Checkout is closed until a payment method is chosen in Admin, and no customer emails can go out until the Resend key is added.
+Until step 2 is done visitors see the offer and can join the waitlist, but cannot order. No payment account has been created.
 
 To change the site from now on: merge the change into `main` on GitHub. Netlify rebuilds the live site by itself, usually within a minute.
 
@@ -38,7 +40,7 @@ One note on Netlify: on its free plan Netlify adds its own small badge script to
 This is already done for project `nesuzpwxewpwiffzzlsy`. The steps are kept here in case the project is ever rebuilt.
 
 1. Create a project at supabase.com. Pick the **Canada (Central)** region so customer data stays in Canada.
-2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0010_hide_founding_spot_count.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a); `0010` keeps the Founding 24 spot count out of public view (step 4b). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
+2. Open **SQL Editor** and run the files in `supabase/migrations` in order, `0001_schema.sql` through `0011_scheduler_secret.sql`. `0007` loads the January 2027 menu; `0008` and `0009` add email verification to the waitlist (step 4a); `0010` keeps the Founding 24 spot count out of public view (step 4b); `0011` makes the secret for the five-minute schedule (step 4). Each must finish without an error before the next. (With the Supabase CLI: `supabase db push`.)
 3. Open **Advisors, Security** and confirm there are no warnings about tables without row level security. Every table is locked; the website can only call the listed database functions. The advisor will list two kinds of notice that are intended here: tables with row level security and no policies (that is the lock), and functions the website is allowed to call.
 
 ## 2. Turn on sign-in by emailed code
@@ -86,7 +88,7 @@ These existing records were left alone and must stay exactly as they are, or the
 
 Resend showed the domain and all three records as **Verified** on December 9, 2026.
 
-Still to do: create a Resend API key (**API Keys, Create API Key**, permission **Sending access**, domain `famesa.catering`). Resend shows it once. It is used in two places: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` secret in steps 4 and 4a. Never put it in a file in this repository or in the website folder.
+The Resend API key has been created (permission **Sending access**, domain `famesa.catering`) and is in use in two places: as the SMTP password in step 2 point 3, and as the `RESEND_API_KEY` function secret (steps 4 and 4a). If it is ever replaced, change it in both. Never put it in a file in this repository or in the website folder.
 
 ## 3. Connect the website (done)
 
@@ -105,7 +107,7 @@ Both are public values. Never put a secret key (`sb_secret_...`) in any file ins
 
 ## 4. Deploy the server functions
 
-Three functions (`payments`, `payment-webhook`, `send-emails`) are already deployed. The fourth, `waitlist`, is covered in step 4a. What remains in this step is the secrets and the schedule, below. To redeploy after a code change, with the Supabase CLI (full detail in `supabase/functions/README.md`):
+All four functions (`payments`, `payment-webhook`, `send-emails`, `waitlist`) are deployed, and the schedule is running. To redeploy after a code change, with the Supabase CLI (full detail in `supabase/functions/README.md`):
 
 ```bash
 supabase functions deploy payments --no-verify-jwt
@@ -119,11 +121,13 @@ supabase functions deploy payment-webhook --no-verify-jwt
 supabase functions deploy send-emails --no-verify-jwt
 ```
 
-Then set the secrets the README lists: `CRON_SECRET`, and when you are ready `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. `SITE_URL` and `SITE_ORIGIN` are optional. `EMAIL_FROM` is optional too: without it emails are sent from the brand name and support email in Admin, Settings, which is `FAMESA Ready <anthony@famesa.catering>`. Replies go to that same address.
+The secrets (full list in the README): `RESEND_API_KEY` is set. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are needed only if customers pay by card (step 7). `CRON_SECRET` is no longer needed. `SITE_URL` and `SITE_ORIGIN` are optional. `EMAIL_FROM` is optional too: without it emails are sent from the brand name and support email in Admin, Settings, which is `FAMESA Ready <anthony@famesa.catering>`. Replies go to that same address.
 
-Schedule `send-emails` every five minutes (the SQL snippet is in the README). It opens and closes order windows on time, sends the reminders and unlocks credits.
+`send-emails` is scheduled every five minutes (done; the SQL is in the README for a rebuild). It opens and closes order windows on time, sends the reminders and unlocks credits. The schedule uses a secret the database made for itself (file `0011_scheduler_secret.sql`), so nothing has to be pasted.
 
-## 4a. Waitlist with email verification
+## 4a. Waitlist with email verification (done)
+
+All six steps below were done on December 9 and 10, 2026. They are kept for a rebuild.
 
 People who fill in the waitlist form get an email with a link. They are on the waitlist only after they open it. Until then they show in **Admin, Waitlist** under "Not confirmed yet" and are not counted, not given a position and cannot be sent a spot-open notice.
 
@@ -151,7 +155,7 @@ Visitors are not shown how many Founding 24 spots are left. The home page, the o
 
 The limit is still enforced on the server: checkout refuses a Founding 24 order once the last spot is paid for, and the offer page switches to closed.
 
-Database file `0010_hide_founding_spot_count.sql` removes the count from the data the public pages load, so it cannot be read from the browser or the API either. Go live in this order, so no visitor sees a broken counter:
+Database file `0010_hide_founding_spot_count.sql` removes the count from the data the public pages load, so it cannot be read from the browser or the API either. This is live (December 10, 2026). For a rebuild, go live in this order, so no visitor sees a broken counter:
 
 1. **Publish the site change** by merging it into `main`. The new pages no longer use the count.
 2. **Wait 15 minutes.** Browsers keep the site's scripts for up to 10 minutes.

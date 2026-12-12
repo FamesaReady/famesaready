@@ -41,7 +41,7 @@ _tests/                      offline tests and fixtures taken from the real SQL
 | `SITE_URL` | `payments`, `send-emails`, `waitlist` | Recommended | Used to build the return link after payment and the links in emails, when `brand.site_url` is empty in settings. No trailing slash needed. If neither is set, `payments` falls back to the page's own address and emails go out without link buttons. |
 | `STRIPE_SECRET_KEY` | `payments` | Only when the gateway is `stripe` | Use a test key (`sk_test_...`) until the test run passes. |
 | `STRIPE_WEBHOOK_SECRET` | `payment-webhook` | Only when the gateway is `stripe` | The signing secret (`whsec_...`) of the webhook endpoint. Without it every webhook is refused. |
-| `CRON_SECRET` | `send-emails` | Yes | Any long random string. The schedule must send the same value in the `x-cron-secret` header. Without it every call is refused. |
+| `CRON_SECRET` | `send-emails` | No | Not needed with the schedule below, which uses a secret the database makes for itself. Set it only to call `send-emails` from somewhere else: that caller must send the same value in the `x-cron-secret` header. |
 | `RESEND_API_KEY` | `send-emails`, `waitlist` | To send email | The only secret the waitlist needs. Without it queued emails wait in the queue, and the waitlist form tells visitors it cannot send the confirmation email and stores nothing. |
 | `EMAIL_FROM` | `send-emails`, `waitlist` | Optional | The sender. When it is not set, the sender is the brand name and support email from Admin, Settings: `FAMESA Ready <anthony@famesa.catering>`. Either way the domain must be verified in Resend (docs/SETUP.md, step 2a). |
 | `EMAIL_REPLY_TO` | `send-emails`, `waitlist` | Optional | Defaults to the support email in settings. |
@@ -86,7 +86,7 @@ All four are deployed with `--no-verify-jwt` (also set in `supabase/config.toml`
 
 - `payments` acts only on a checkout token, a long random value that only the customer's browser holds. Amounts always come from the database.
 - `payment-webhook` checks Stripe's signature.
-- `send-emails` checks `CRON_SECRET`.
+- `send-emails` checks the `x-cron-secret` header: against the secret the database made for its own schedule (`cron_secret_ok`, file `0011`), or against `CRON_SECRET` when one is set. Anything else gets `401`.
 - `waitlist` is open to visitors by design. It only stores an unconfirmed sign-up and emails one link, and the database limits how often (see below).
 
 ## Payment gateway
@@ -138,7 +138,9 @@ When the gateway is `stripe`, the database holds a spot for at least 40 minutes,
 
 ## Scheduled emails
 
-`send-emails` must be called every 5 minutes. Enable the `pg_cron` and `pg_net` extensions (Database, Extensions), then run this once in the SQL editor with your project ref and the same secret you stored as `CRON_SECRET`:
+`send-emails` must be called every 5 minutes. The database does this itself. Database file `0011_scheduler_secret.sql` makes a random secret once and keeps it in a locked table (`server_secrets`); the schedule sends it and the function checks it with the database. Nobody types or pastes it.
+
+Enable the `pg_cron` and `pg_net` extensions (Database, Extensions), then run this once in the SQL editor with your project ref:
 
 ```sql
 select cron.schedule(
@@ -149,7 +151,7 @@ select cron.schedule(
     url     := 'https://<project-ref>.supabase.co/functions/v1/send-emails',
     headers := jsonb_build_object(
                  'Content-Type', 'application/json',
-                 'x-cron-secret', '<your CRON_SECRET>'
+                 'x-cron-secret', (select value from public.server_secrets where name = 'cron')
                ),
     body    := '{}'::jsonb,
     timeout_milliseconds := 30000
@@ -157,6 +159,8 @@ select cron.schedule(
   $$
 );
 ```
+
+To see the last runs: `select status_code, content::text, created from net._http_response order by created desc limit 5;`
 
 To stop it: `select cron.unschedule('famesa-send-emails');`
 
