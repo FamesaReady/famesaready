@@ -58,6 +58,15 @@ Customers and staff sign in with a one-time code. There are no passwords.
 2. **Authentication, URL Configuration**: set **Site URL** to the live website address, `https://famesaready.com`.
 3. **Authentication, Emails, SMTP Settings**: turn on custom SMTP once step 2a is done. Sender email `anthony@famesa.catering`, sender name `FAMESA Ready`, host `smtp.resend.com`, port `465`, username `resend`, password: your Resend API key. Supabase's built-in sender is for testing only and allows very few emails an hour.
 
+**Staff password (so Admin does not depend on the emailed code).** Staff can sign in at `/admin/` with their email and a password, or ask for a one-time code by email. To give a staff member a password the first time:
+
+1. In Supabase, open **Authentication, Users, Add user, Create new user**.
+2. Enter the staff email (for example `anthony@famesa.catering`) and a password of at least 12 characters. Tick **Auto Confirm User**. Create the user.
+3. Sign in at `/admin/` with that email and password.
+4. In **Admin, Settings, Your sign-in password**, the staff member can change it to one only they know.
+
+If the address already appears in the Users list, open it and use **Reset password** or delete it and add it again as above. A password only signs someone in; Admin still opens only for addresses in the `staff` table. Keep **Confirm email** switched on (Authentication, Sign In / Providers, Email) so nobody can register a staff address they do not own. Never write a password in this repository or in a chat.
+
 Staff are the addresses in the `staff` table. `anthony@famesa.catering` is added by the setup files. To add another:
 
 ```sql

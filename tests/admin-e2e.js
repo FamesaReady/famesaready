@@ -146,6 +146,29 @@ async function seed() {
       await page.locator('#admin-main').getByRole('button', { name: 'Sign out' }).click();
       await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
     });
+    await step('password sign-in: an empty or wrong password is refused, the right one signs staff in', async () => {
+      await page.goto(BASE + '/admin/');
+      await page.getByLabel('Staff email').fill(STAFF.email);
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByText('Enter your password, or ask for a sign-in code by email.').waitFor();
+      await page.getByLabel('Password').fill('not-the-password');
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByText('That email and password did not match.').waitFor();
+      assert.equal(await page.locator('#admin-nav').isHidden(), true);
+      await shot(page, '01-signin-password');
+      await page.getByLabel('Password').fill('correct-test-password');
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
+      // A password never makes a non-staff account staff.
+      await page.getByLabel('Staff email').fill('t1@example.com');
+      await page.getByLabel('Password').fill('correct-test-password');
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByText('This account is not a staff account.').waitFor();
+      await page.locator('#admin-main').getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
+    });
     await step('a wrong code is refused, the right code signs staff in', async () => {
       await page.goto(BASE + '/admin/');
       await page.getByLabel('Staff email').fill(STAFF.email);
@@ -596,6 +619,27 @@ async function seed() {
     });
 
     // ------------------------------------------------------------ sign out, and the API refuses non-staff
+    await step('settings: staff set their own password and sign in with it', async () => {
+      await go(page, 'settings');
+      const f = page.locator('#password-form');
+      await f.getByLabel('New password', { exact: true }).fill('a-new-long-password');
+      await f.getByLabel('New password again').fill('a-different-password');
+      await f.getByRole('button', { name: 'Save password' }).click();
+      await toast(page, 'The two passwords do not match.');
+      await f.getByLabel('New password again').fill('a-new-long-password');
+      await f.getByRole('button', { name: 'Save password' }).click();
+      await toast(page, 'Password saved.');
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
+      await page.getByLabel('Staff email').fill(STAFF.email);
+      await page.getByLabel('Password').fill('correct-test-password');
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByText('That email and password did not match.').waitFor();
+      await page.getByLabel('Password').fill('a-new-long-password');
+      await page.getByRole('button', { name: 'Sign in with password' }).click();
+      await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();   // back on the page they left
+      assert.equal(await page.locator('#admin-nav').isHidden(), false);
+    });
     await step('sign out returns to the sign-in form; the API refuses a non-staff caller', async () => {
       await page.getByRole('button', { name: 'Sign out' }).click();
       await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();

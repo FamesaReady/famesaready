@@ -15,6 +15,7 @@ const ORIGIN = `http://localhost:${PORT}`;
 const ANON = jwt.sign({ role: 'anon' }, SECRET);
 let testNow = process.env.TEST_NOW || '';
 const sent = [];   // sign-in codes "sent"
+const passwords = {};   // passwords set during a test run, by email
 const mail = [];   // waitlist verification emails "sent": { to, link }
 let mailerDown = false;
 
@@ -57,7 +58,18 @@ http.createServer(async (req, res) => {
     }
     if (p === '/auth/v1/token') {
       const b = await body(req);
+      if (url.searchParams.get('grant_type') === 'password') {
+        // Test stand-in for password sign-in: one fixed password, or one set through PUT /auth/v1/user.
+        const want = passwords[String(b.email).toLowerCase()] || 'correct-test-password';
+        if (b.password !== want) return send(res, 400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+        return send(res, 200, await session(String(b.email).toLowerCase()));
+      }
       try { return send(res, 200, await session(jwt.verify(b.refresh_token, SECRET).email)); } catch { return send(res, 400, { error: 'invalid_grant' }); }
+    }
+    if (p === '/auth/v1/user' && req.method === 'PUT') {
+      const c = claimsOf(req); if (!c.sub) return send(res, 401, { msg: 'no session' });
+      const b = await body(req); if (b.password) passwords[c.email] = b.password;
+      return send(res, 200, (await session(c.email)).user);
     }
     if (p === '/auth/v1/user') { const c = claimsOf(req); return c.sub ? send(res, 200, (await session(c.email)).user) : send(res, 401, { msg: 'no session' }); }
     if (p === '/auth/v1/logout') return send(res, 204);
