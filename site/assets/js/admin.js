@@ -866,8 +866,29 @@
     ]).concat(guideForms).concat([
       h("h2", { text: "Staff" }),
       h("div", { class: "card" }, [h("ul", { class: "items" }, (st.staff || []).map((s) => h("li", { text: (s.name ? s.name + ", " : "") + s.email }))),
-        h("p", { class: "small muted", text: "Staff are added in the database (table: staff)." })])
+        h("p", { class: "small muted", text: "Staff are added in the database (table: staff)." })]),
+      h("h2", { text: "Your sign-in password" }), passwordForm()
     ]);
+  }
+
+  // Lets the signed-in staff member set or change their own password. Nobody else ever sees it.
+  function passwordForm() {
+    const a = input("password", "", { autocomplete: "new-password", minlength: 12, required: true });
+    const b = input("password", "", { autocomplete: "new-password", minlength: 12, required: true });
+    const form = h("form", { class: "card", id: "password-form" }, [
+      h("p", { class: "small muted", text: "Set a password so you can sign in without waiting for an emailed code. At least 12 characters. It applies to the account you are signed in with now." }),
+      h("div", { class: "grid-fields" }, [field("New password", a), field("New password again", b)]),
+      h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn--small", text: "Save password" }))
+    ]);
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (a.value.length < 12) { toast("Use at least 12 characters.", true); return; }
+      if (a.value !== b.value) { toast("The two passwords do not match.", true); return; }
+      const r = await F.sb.auth.updateUser({ password: a.value });
+      if (r.error) { toast(r.error.message || "Could not save the password.", true); return; }
+      a.value = ""; b.value = ""; toast("Password saved.");
+    });
+    return form;
   }
 
   // ---------------------------------------------------------------- emails and changes
@@ -931,12 +952,24 @@
     const note = h("p", { class: "form-msg", hidden: true, role: "alert" });
     const say = (t, ok) => { note.hidden = false; note.className = "form-msg" + (ok ? " form-msg--ok" : ""); note.textContent = t; };
     const step2 = h("form", { class: "form", hidden: true }, [field("6-digit code from the email", code), h("button", { type: "submit", class: "btn btn--block", text: "Sign in" })]);
-    const step1 = h("form", { class: "form" }, [field("Staff email", email), h("button", { type: "submit", class: "btn btn--block", text: "Email me a sign-in code" })]);
+    const pass = input("password", "", { autocomplete: "current-password" });
+    const passField = field("Password", pass);
+    const passBtn = h("button", { type: "submit", class: "btn btn--block", text: "Sign in with password" });
+    const codeBtn = h("button", { type: "button", class: "btn btn--ghost btn--block", style: "margin-top:10px", text: "Email me a sign-in code" });
+    const step1 = h("form", { class: "form" }, [field("Staff email", email), passField, passBtn, codeBtn]);
     step1.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (!pass.value) { say("Enter your password, or ask for a sign-in code by email."); pass.focus(); return; }
+      const r = await F.sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+      if (r.error) { pass.value = ""; say("That email and password did not match."); return; }
+      boot();
+    });
+    codeBtn.addEventListener("click", async () => {
+      if (!email.reportValidity()) return;
       const r = await F.sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: true } });
-      if (r.error) { say(r.error.message || "Could not send the code. Try again in a minute."); return; }
+      if (r.error) { say("The code email could not be sent (" + (r.error.message || "unknown error") + "). Sign in with your password, or try again in a few minutes."); return; }
       say("Code sent to " + email.value.trim() + ". Enter it below.", true);
+      passField.hidden = true; passBtn.hidden = true;
       step2.hidden = false; code.focus();
     });
     step2.addEventListener("submit", async (ev) => {
@@ -946,7 +979,7 @@
       boot();
     });
     main.replaceChildren(h("div", { class: "card signin" }, [h("h1", { text: "Staff sign-in" }), message ? h("p", { class: "form-msg", text: message }) : null,
-      h("p", { class: "small muted", text: "Enter your staff email. We send a one-time code. No password." }), step1, note, step2]));
+      h("p", { class: "small muted", text: "Sign in with your staff email and password. No password yet? We can email you a one-time code." }), step1, note, step2]));
   }
   async function boot() {
     if (!F.configured) { main.replaceChildren(h("div", { class: "callout callout--warn", role: "alert" }, h("p", { text: "This site is not connected to its database yet. Add the Supabase URL and key to assets/js/config.js." }))); return; }

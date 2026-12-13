@@ -155,7 +155,7 @@ p { margin: 0 0 1em; }
 @media (min-width: 560px) { .row2 { grid-template-columns: 1fr 1fr; } }
 .field label, .field legend { display: block; font: 500 .95rem var(--font-head); margin-bottom: 5px; padding: 0; }
 .field .hint { display: block; font-size: .9rem; color: var(--muted); margin-top: 4px; }
-.field input[type=text], .field input[type=email], .field input[type=tel], .field input[type=number], .field input[type=date], .field input[type=url], .field select, .field textarea { width: 100%; min-height: 50px; padding: 11px 13px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #b6ae9d; border-radius: var(--radius); }
+.field input[type=text], .field input[type=email], .field input[type=tel], .field input[type=number], .field input[type=date], .field input[type=url], .field input[type=password], .field select, .field textarea { width: 100%; min-height: 50px; padding: 11px 13px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #b6ae9d; border-radius: var(--radius); }
 .field textarea { min-height: 96px; resize: vertical; }
 .field input[aria-invalid=true] { border-color: var(--warn); }
 .field .error { display: block; color: var(--warn); font-size: .92rem; margin-top: 5px; }
