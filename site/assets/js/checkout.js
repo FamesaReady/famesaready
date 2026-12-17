@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
       field("co-line1", "Street address", "text", v.address_line1, { autocomplete: "address-line1", required: true }),
       h("div", { class: "row2" }, [
         field("co-unit", "Unit or suite (optional)", "text", v.unit, { autocomplete: "address-line2" }),
-        field("co-postal", "Postal code", "text", v.postal_code, { autocomplete: "postal-code", required: true, maxlength: 7, autocapitalize: "characters" }, "Winnipeg, MB")
+        field("co-postal", "Postal code", "text", v.postal_code, { autocomplete: "postal-code", required: true, maxlength: 7, autocapitalize: "characters" }, "Manitoba")
       ]),
       areaNote,
       field("co-notes", "Delivery notes (optional)", "textarea", v.delivery_notes, { maxlength: 500 }, "Buzzer code, side door, where to leave the box."),
@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function read() {
       S.form = { name: F.$("#co-name").value.trim(), email: F.$("#co-email").value.trim(), phone: F.$("#co-phone").value.trim(),
         address_line1: F.$("#co-line1").value.trim(), unit: F.$("#co-unit").value.trim(), city: "Winnipeg",
-        postal_code: F.$("#co-postal").value.trim(), delivery_notes: F.$("#co-notes").value.trim(), nearby_answer: nearAnswer, nearby_town: nearTown,
+        postal_code: F.$("#co-postal").value.trim(), delivery_notes: F.$("#co-notes").value.trim(), nearby_town: nearTown,
         allergen_flags: flags(), allergen_notes: F.$("#co-allergy-notes").value.trim() };
     }
     // Saved-allergy check against the meals just picked.
@@ -152,31 +152,17 @@ document.addEventListener("DOMContentLoaded", function () {
       ]) : null);
     }
     // Validate the delivery area at entry, by postal code only. Out-of-area is turned away politely here, never at payment.
-    // Winnipeg codes are accepted. Nearby codes ask the customer to confirm the address is within 5 km outside the Perimeter.
+    // Winnipeg codes are accepted as they are. Other Manitoba codes ask for the town, and the order is marked out of town.
     // The notice is only redrawn when its state changes, so a tap on its link is never lost to a redraw.
-    var areaState = "", nearAnswer = v.nearby_answer || "", nearTown = v.nearby_town || "";
+    var areaState = "", nearTown = v.nearby_town || "";
     function outNotice() {
       return h("div", { class: "callout callout--warn" }, [h("p", {}, ["Thank you for your interest. " + F.AREA_TEXT + " ", waitlistLink("out_of_area", "Join the waitlist for your area")])]);
     }
-    function nearbyQuestion() {
-      var follow = h("div", {});
-      function draw() {
-        F.set(follow, nearAnswer === "no" ? outNotice() : nearAnswer === "yes" ? h("div", { class: "field" }, [
-          h("label", { for: "co-town", text: "Town or municipality" }),
-          h("input", { id: "co-town", type: "text", value: nearTown, maxlength: 80, autocomplete: "address-level2", oninput: function (e) { nearTown = e.target.value; if (nearTown.trim().length >= 2) F.fieldError(e.target, ""); } }),
-          h("span", { class: "hint", text: "For example West St. Paul or Headingley. We check every address before the first delivery." })
-        ]) : null);
-      }
-      function radio(val, label) {
-        return h("label", {}, [h("input", { type: "radio", name: "co-nearby", value: val, checked: nearAnswer === val, onchange: function () { nearAnswer = val; draw(); } }), label]);
-      }
-      draw();
-      return h("div", { class: "callout", id: "co-nearby" }, [
-        h("fieldset", { class: "field" }, [
-          h("legend", { text: "This postal code is outside Winnipeg. Is the address within 5 km outside the Perimeter Highway?" }),
-          h("div", { class: "checks" }, [radio("yes", "Yes, within 5 km"), radio("no", "No, farther than 5 km")])
-        ]),
-        follow
+    function townField() {
+      return h("div", { class: "field", id: "co-nearby" }, [
+        h("label", { for: "co-town", text: "Town or city (optional)" }),
+        h("input", { id: "co-town", type: "text", value: nearTown, maxlength: 80, autocomplete: "address-level2", oninput: function (e) { nearTown = e.target.value; } }),
+        h("span", { class: "hint", text: "This postal code is outside Winnipeg. Tell us the town, for example Selkirk or Steinbach." })
       ]);
     }
     function areaCheck() {
@@ -185,13 +171,13 @@ document.addEventListener("DOMContentLoaded", function () {
       if (state === "bad") F.fieldError(p, "Please enter a postal code like R3C 1A1."); else if (state) F.fieldError(p, "");
       if (state !== areaState) {
         areaState = state;
-        F.set(areaNote, state === "out" ? outNotice() : state === "near" ? nearbyQuestion() : null);
+        F.set(areaNote, state === "out" ? outNotice() : state === "near" ? townField() : null);
       }
-      return state === "" || state === "ok" || (state === "near" && nearAnswer === "yes");
+      return state === "" || state === "ok" || state === "near";
     }
-    // A nearby address is recorded in the delivery notes so staff can check the distance.
+    // An out-of-town address is recorded in the delivery notes, with its town, for staff.
     function withNearby(notes) {
-      if (areaState !== "near" || nearAnswer !== "yes") return notes;
+      if (areaState !== "near") return notes;
       var tag = "[" + F.NEARBY_NOTE + (nearTown.trim() ? ": " + nearTown.trim() : "") + "]";
       return (tag + (notes ? " " + notes : "")).slice(0, 500);
     }
@@ -210,13 +196,12 @@ document.addEventListener("DOMContentLoaded", function () {
       chk("#co-postal", !F.postalOk(S.form.postal_code), "Please enter a postal code like R3C 1A1.");
       if (!ok) { first.focus(); return; }
       if (!areaCheck()) {
-        if (areaState === "near" && !nearAnswer) F.$("#co-nearby input").focus(); else F.$("#co-postal").focus();
+        F.$("#co-postal").focus();
         return;
       }
-      if (areaState === "near" && nearTown.trim().length < 2) { F.fieldError(F.$("#co-town"), "Please enter the town or municipality."); F.$("#co-town").focus(); return; }
       var btn = F.$("#co-submit"); btn.disabled = true; btn.textContent = "One moment";
       var payload = Object.assign({}, S.form, { delivery_notes: withNearby(S.form.delivery_notes), plan: S.plan.slug, founding: S.founding, picks: S.picker ? S.picker.get() : [] });
-      delete payload.nearby_answer; delete payload.nearby_town;
+      delete payload.nearby_town;
       F.rpc("create_checkout", { p: payload }).then(function (r) {
         btn.disabled = false; btn.textContent = "Continue to payment";
         if (r.ok) { S.checkout = r.checkout; remember(r.checkout.token); msg(null); step3(); return; }

@@ -224,11 +224,11 @@
     return (list || []).some(function (pre) { return pre && p.indexOf(String(pre).toUpperCase()) === 0; });
   }
   F.inArea = function (postal, site) { return prefixMatch(postal, site.delivery.postal_prefixes); };
-  // Postal codes near the city that may be inside the zone. The customer is asked to confirm the
-  // address is within 5 km outside the Perimeter; no address lookup is used.
+  // Manitoba postal codes outside Winnipeg ("nearby_prefixes", R by default): the customer gives
+  // their town, which is written into the delivery notes and shown to staff as "Out of town".
   F.nearArea = function (postal, site) { return !F.inArea(postal, site) && prefixMatch(postal, site.delivery.nearby_prefixes); };
-  F.AREA_TEXT = "We deliver across Winnipeg and up to 5 km outside the Perimeter.";
-  F.NEARBY_NOTE = "Outside the Perimeter, customer confirmed within 5 km";
+  F.AREA_TEXT = "We deliver across Manitoba.";
+  F.NEARBY_NOTE = "Out of town";
   F.fieldError = function (input, msg) {
     var id = input.id + "-error", el = document.getElementById(id);
     if (!el) {

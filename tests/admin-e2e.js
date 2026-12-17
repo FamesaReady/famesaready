@@ -389,12 +389,12 @@ async function seed() {
       await go(mob, 'customers'); await shot(mob, '07-customers');
     });
     await step('payments: mark an open checkout paid', async () => {
-      const c = await rpc('create_checkout', { p: person(5, { founding: false, name: 'Test Pending 5', postal_code: 'R4A 1A5', delivery_notes: '[Outside the Perimeter, customer confirmed within 5 km: West St. Paul] Back gate', picks: [{ dish_id: dishes[7].id, quantity: 8 }] }) }, { now: await at('2027-01-06 09:30') });
+      const c = await rpc('create_checkout', { p: person(5, { founding: false, name: 'Test Pending 5', postal_code: 'R4A 1A5', delivery_notes: '[Out of town: West St. Paul] Back gate', picks: [{ dish_id: dishes[7].id, quantity: 8 }] }) }, { now: await at('2027-01-06 09:30') });
       assert.equal(c.ok, true, JSON.stringify(c));
       await go(page, 'payments');
       await page.getByText('Checkouts awaiting payment (1)').waitFor();
       const pend = await page.locator('#admin-main').innerText();
-      assert.match(pend, /Out of town: West St\. Paul/); assert.match(pend, /R4A 1A5\. Customer says within 5 km of the Perimeter/);
+      assert.match(pend, /Out of town: West St\. Paul/); assert.match(pend, /R4A 1A5\. Outside Winnipeg: check the address/);
       await shot(page, '08-payments'); await go(mob, 'payments'); await shot(mob, '08-payments');
       promptReply = 'seed-t1@example.com';   // a reference that was already used
       await page.getByRole('button', { name: 'Mark paid: Test Pending 5' }).click();

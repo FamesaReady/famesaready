@@ -105,9 +105,9 @@
   function stat(n, label, cls) { return h("div", { class: "stat " + (cls || "") }, [h("div", { class: "n", text: String(n) }), h("div", { class: "l", text: label })]); }
   function pill(text, cls) { return h("span", { class: "pill " + (cls || ""), text: text }); }
 
-  // Out-of-town orders: checkout writes "[Outside the Perimeter, customer confirmed within 5 km: Town]"
-  // at the start of the delivery notes. These helpers read that tag so staff see a badge, not a note.
-  const OOT = /^\[Outside the Perimeter, customer confirmed within 5 km(?::\s*([^\]]*))?\]\s*/;
+  // Out-of-town orders: checkout writes "[Out of town: Town]" at the start of the delivery notes
+  // (earlier orders: "[Outside the Perimeter, ...: Town]"). These helpers read that tag so staff see a badge, not a note.
+  const OOT = /^\[(?:Out of town|Outside the Perimeter[^:\]]*)(?::\s*([^\]]*))?\]\s*/;
   const outOfTown = (notes) => { const m = OOT.exec(notes || ""); return m ? { town: (m[1] || "").trim() } : null; };
   const plainNotes = (notes) => (notes || "").replace(OOT, "");
   const ootPill = (notes) => { const o = outOfTown(notes); return o ? pill("Out of town" + (o.town ? ": " + o.town : ""), "pill--warn") : null; };
@@ -490,7 +490,7 @@
           h("dt", { text: "First delivery" }), h("dd", { text: F.longDate(c.first_delivery_date) }),
           h("dt", { text: "Hold expires" }), h("dd", { text: ts(c.hold_expires_at) }),
           outOfTown(c.delivery_notes) ? h("dt", { text: "Out of town" }) : null,
-          outOfTown(c.delivery_notes) ? h("dd", { text: (outOfTown(c.delivery_notes).town || "Town not given") + ", " + (c.postal_code || "") + ". Customer says within 5 km of the Perimeter. Check the address before confirming." }) : null
+          outOfTown(c.delivery_notes) ? h("dd", { text: (outOfTown(c.delivery_notes).town || "Town not given") + ", " + (c.postal_code || "") + ". Outside Winnipeg: check the address before confirming." }) : null
         ]),
         h("div", { class: "actions" }, btn("Mark paid: " + c.name, async () => {
           if (!confirm("Confirm that " + F.money(c.total_cents) + " has arrived from " + c.name + "?\n\nThis confirms their spot and sends the payment confirmation.")) return;
@@ -752,7 +752,7 @@
     { key: "delivery", title: "Delivery fee and area", fields: [
       ["fee_cents", "Delivery fee ($)", "money"], ["free_over_cents", "Free delivery on orders over ($)", "money"],
       ["city", "City", "text"], ["postal_prefixes", "Postal code prefixes served", "list", null, "Separate with commas, for example R2, R3"],
-      ["nearby_prefixes", "Nearby postal prefixes (customer confirms within 5 km of the Perimeter)", "list", null, "Separate with commas, for example R0, R1, R4, R5"] ] },
+      ["nearby_prefixes", "Out-of-town postal prefixes (customer gives their town; marked Out of town)", "list", null, "R covers all of Manitoba. Separate with commas."] ] },
     { key: "capacity", title: "Capacity", fields: [["max_active_customers", "Most active customers at once", "int"]] },
     { key: "policies", title: "Ordering rules", fields: [
       ["default_picks", "If a customer has not picked by the Friday close", "select", null, null, [["staff_review", "Staff review: nothing is chosen for them"], ["repeat_last_week", "Repeat their last week's picks"]]],

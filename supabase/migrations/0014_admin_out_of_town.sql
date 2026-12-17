@@ -1,6 +1,10 @@
+-- Delivery area widened to all of Manitoba (decision of December 16, 2026). Winnipeg codes (R2, R3)
+-- are accepted as they are; every other Manitoba code ("nearby_prefixes": R) is accepted too and
+-- marked "Out of town" in the delivery notes, with the town if the customer gives one.
+update settings set value = value || '{"nearby_prefixes": ["R"]}'::jsonb where key = 'delivery';
+
 -- Payments page: show each waiting checkout's postal code and delivery notes, so staff can see an
--- out-of-town order (a nearby postal code the customer confirmed is within 5 km of the Perimeter)
--- before confirming payment.
+-- out-of-town order before confirming payment.
 create or replace function admin_pending_checkouts() returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin

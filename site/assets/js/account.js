@@ -280,18 +280,21 @@ document.addEventListener("DOMContentLoaded", function () {
         type === "textarea" ? h("textarea", Object.assign({ id: id }, attrs || {}), value || "") : h("input", Object.assign({ id: id, type: type, value: value || "" }, attrs || {})),
         hint ? h("span", { class: "hint", text: hint }) : null]);
     };
-    // Postal codes around the city: the customer confirms the address is within 5 km outside the Perimeter.
-    var nearBox = h("label", { class: "field", id: "d-near", hidden: !F.nearArea(c.postal_code, s) }, [
-      h("input", { type: "checkbox", id: "d-near-ok", checked: (c.delivery_notes || "").indexOf(F.NEARBY_NOTE) >= 0 }),
-      " This address is within 5 km outside the Perimeter Highway."]);
+    // Manitoba postal codes outside Winnipeg: the customer gives their town, kept at the start of the delivery notes.
+    var TAG = new RegExp("^\\[(?:" + F.NEARBY_NOTE + "|Outside the Perimeter[^:\\]]*)(?::\\s*([^\\]]*))?\\]\\s*");
+    var savedTown = ((TAG.exec(c.delivery_notes || "") || [])[1] || "").trim();
+    var nearBox = h("div", { class: "field", id: "d-near", hidden: !F.nearArea(c.postal_code, s) }, [
+      h("label", { for: "d-town", text: "Town or city (optional)" }),
+      h("input", { id: "d-town", type: "text", value: savedTown, maxlength: 80, autocomplete: "address-level2" }),
+      h("span", { class: "hint", text: "Your postal code is outside Winnipeg." })]);
     function nearToggle(e) { nearBox.hidden = !F.nearArea(e.target.value, s); }
     var form = h("form", { class: "form", novalidate: true }, [
       h("p", { class: "small muted", text: "Signed in as " + S.acct.email + ". Changes apply to deliveries whose order window is still open." }),
       f("d-phone", "Phone", "tel", c.phone, { autocomplete: "tel", inputmode: "tel" }),
       f("d-line1", "Street address", "text", c.address_line1, { autocomplete: "address-line1" }),
-      h("div", { class: "row2" }, [f("d-unit", "Unit or suite (optional)", "text", c.unit, { autocomplete: "address-line2" }), f("d-postal", "Postal code", "text", c.postal_code, { autocomplete: "postal-code", maxlength: 7, oninput: nearToggle }, "Winnipeg, MB")]),
+      h("div", { class: "row2" }, [f("d-unit", "Unit or suite (optional)", "text", c.unit, { autocomplete: "address-line2" }), f("d-postal", "Postal code", "text", c.postal_code, { autocomplete: "postal-code", maxlength: 7, oninput: nearToggle }, "Manitoba")]),
       nearBox,
-      f("d-notes", "Delivery notes (optional)", "textarea", c.delivery_notes, { maxlength: 500 }),
+      f("d-notes", "Delivery notes (optional)", "textarea", (c.delivery_notes || "").replace(TAG, ""), { maxlength: 500 }),
       h("fieldset", { class: "field" }, [h("legend", { text: "Allergies" }), h("div", { class: "checks" }, s.allergens.map(function (a) {
         return h("label", {}, [h("input", { type: "checkbox", name: "allergen", value: a.key, checked: (c.allergen_flags || []).indexOf(a.key) >= 0 }), a.label]);
       }))]),
@@ -299,17 +302,16 @@ document.addEventListener("DOMContentLoaded", function () {
       h("button", { class: "btn", type: "submit", id: "d-save", text: "Save details" })
     ]);
     function notesFor(postal) {
-      var raw = F.$("#d-notes").value.trim(), notes = raw.replace(new RegExp("^\\[" + F.NEARBY_NOTE + "[^\\]]*\\]\\s*"), "");
+      var notes = F.$("#d-notes").value.trim().replace(TAG, ""), town = F.$("#d-town").value.trim();
       if (!F.nearArea(postal, s)) return notes;
-      if (raw !== notes) return raw;
-      return ("[" + F.NEARBY_NOTE + "]" + (notes ? " " + notes : "")).slice(0, 500);
+      return ("[" + F.NEARBY_NOTE + (town ? ": " + town : "") + "]" + (notes ? " " + notes : "")).slice(0, 500);
     }
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var postal = F.$("#d-postal"), phone = F.$("#d-phone"), line1 = F.$("#d-line1"), ok = true;
       if (!F.fieldError(phone, phone.value.replace(/\D/g, "").length >= 10 ? "" : "Please enter a phone number with area code.")) ok = false;
       if (!F.fieldError(line1, line1.value.trim().length >= 3 ? "" : "Please enter your street address.")) ok = false;
-      if (!F.fieldError(postal, !F.postalOk(postal.value) ? "Please enter a postal code like R3C 1A1." : F.inArea(postal.value, s) ? "" : !F.nearArea(postal.value, s) ? F.AREA_TEXT : !F.$("#d-near-ok").checked ? "Please confirm the address is within 5 km outside the Perimeter." : "")) ok = false;
+      if (!F.fieldError(postal, !F.postalOk(postal.value) ? "Please enter a postal code like R3C 1A1." : F.inArea(postal.value, s) ? "" : !F.nearArea(postal.value, s) ? F.AREA_TEXT : "")) ok = false;
       if (!ok) return;
       var btn = F.$("#d-save"); busy(btn, true, "Saving");
       F.rpc("update_my_details", { p: { phone: phone.value.trim(), address_line1: line1.value.trim(), unit: F.$("#d-unit").value.trim(), city: "Winnipeg", postal_code: postal.value.trim(),
