@@ -418,6 +418,31 @@ async function seed() {
       assert.match(ootCsv.lines[0], /,Out of town,Delivery notes$/);
       await page.getByLabel('Out of town only').uncheck();
     });
+    await step('test orders: cancel a waiting checkout; delete a customer only after typing their email', async () => {
+      const c = await rpc('create_checkout', { p: person(9, { founding: false, name: 'Test Throwaway 9', picks: [{ dish_id: dishes[7].id, quantity: 8 }] }) }, { now: await at('2027-01-06 09:40') });
+      assert.equal(c.ok, true, JSON.stringify(c));
+      await go(page, 'payments');
+      await page.getByText('Checkouts awaiting payment (1)').waitFor();
+      await page.getByRole('button', { name: 'Cancel checkout: Test Throwaway 9' }).click();
+      await toast(page, 'Checkout cancelled for Test Throwaway 9.');
+      await page.getByText('Checkouts awaiting payment (0)').waitFor();
+      assert.equal((await sql(`select status from checkouts where email = 't9@example.com'`))[0].status, 'cancelled');
+      // Delete the paid out-of-town test customer t5.
+      await go(page, 'customers');
+      await page.getByText('6 of 6 customers').waitFor();
+      const card = page.locator('[data-customer="t5@example.com"]');
+      promptReply = 'wrong@example.com';
+      await card.getByRole('button', { name: 'Delete customer' }).click();
+      await toast(page, 'does not match this customer. Nothing was deleted.');
+      promptReply = 'T5@example.com ';
+      await card.getByRole('button', { name: 'Delete customer' }).click();
+      await toast(page, 'Deleted Test Pending 5.');
+      await page.getByText('5 of 5 customers').waitFor();
+      promptReply = '';
+      for (const t of ['customers', 'subscriptions', 'orders', 'payments', 'checkouts'])
+        assert.equal((await sql(`select count(*)::int n from ${t} where ${t === 'customers' ? "email = 't5@example.com'" : t === 'checkouts' ? "email = 't5@example.com'" : "customer_id not in (select id from customers)"}`))[0].n, 0, t);
+      assert.equal((await sql(`select count(*)::int n from audit_log where action = 'customer_deleted'`))[0].n, 1);
+    });
 
     // ------------------------------------------------------------ guarantee
     await step('guarantee: honour a claim in one click, logged', async () => {

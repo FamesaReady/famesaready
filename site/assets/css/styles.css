@@ -70,6 +70,8 @@ p { margin: 0 0 1em; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .btn--ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
 .btn--ghost:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn--danger { color: var(--warn); border-color: var(--warn); }
+.btn--danger:hover { background: var(--warn); color: #fff; border-color: var(--warn); }
 .btn--block { width: 100%; }
 .btn--small { min-height: 40px; padding: 8px 14px; font-size: .9rem; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--red); text-decoration: underline; cursor: pointer; }

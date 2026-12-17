@@ -14,6 +14,7 @@
 
   // ---------------------------------------------------------------- small helpers
   const ERR = {
+    confirm_mismatch: "The email you typed does not match this customer. Nothing was deleted.",
     not_authorized: "Sign in with a staff email to do this.",
     not_found: "That record was not found. Refresh and try again.",
     exists: "A menu for that month already exists.",
@@ -446,7 +447,13 @@
           c.status === "active" ? btn("End subscription", async () => {
             if (!confirm("End the subscription for " + c.name + "?\n\nNo further weeks can be added. Paid orders stay as they are.")) return;
             if (await act("admin_end_subscription", { p_subscription: c.subscription_id }, "Subscription ended.")) render();
-          }, "btn--ghost") : null
+          }, "btn--ghost") : null,
+          // For test orders: removes the customer and everything tied to them, and frees a Founding spot.
+          btn("Delete customer", async () => {
+            const typed = prompt("Delete " + c.name + " and all their orders, payments and picks?\n\nUse this for test orders. It cannot be undone, and no email is sent.\n\nType their email to confirm: " + c.email, "");
+            if (typed === null) return;
+            if (await act("admin_delete_customer", { p_customer: c.id, p_confirm_email: typed }, "Deleted " + c.name + ".")) render();
+          }, "btn--ghost btn--danger")
         ])
       ]);
     }
@@ -492,13 +499,16 @@
           outOfTown(c.delivery_notes) ? h("dt", { text: "Out of town" }) : null,
           outOfTown(c.delivery_notes) ? h("dd", { text: (outOfTown(c.delivery_notes).town || "Town not given") + ", " + (c.postal_code || "") + ". Outside Winnipeg: check the address before confirming." }) : null
         ]),
-        h("div", { class: "actions" }, btn("Mark paid: " + c.name, async () => {
+        h("div", { class: "actions" }, [btn("Mark paid: " + c.name, async () => {
           if (!confirm("Confirm that " + F.money(c.total_cents) + " has arrived from " + c.name + "?\n\nThis confirms their spot and sends the payment confirmation.")) return;
           const ref = prompt("Payment reference (optional):", "");
           if (ref === null) return;
           if (await act("admin_mark_paid", { p_checkout: c.id, p_ref: ref }, "Payment confirmed for " + c.name + ".")) render();
           else render();
-        }))
+        }), btn("Cancel checkout: " + c.name, async () => {
+          if (!confirm("Cancel the checkout for " + c.name + "?\n\nUse this for test orders. Their held spot is released and no email is sent.")) return;
+          if (await act("admin_cancel_checkout", { p_checkout: c.id }, "Checkout cancelled for " + c.name + ".")) render();
+        }, "btn--ghost")])
       ]))) : h("p", { class: "muted", text: "No checkouts are waiting for payment." }),
       h("h2", { text: "Payments needing refund (" + p.needs_refund.length + ")" }),
       p.needs_refund.length ? h("div", { class: "cards cards--2" }, p.needs_refund.map((r) => h("div", { class: "card" }, [
