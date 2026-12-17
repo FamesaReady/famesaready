@@ -389,10 +389,12 @@ async function seed() {
       await go(mob, 'customers'); await shot(mob, '07-customers');
     });
     await step('payments: mark an open checkout paid', async () => {
-      const c = await rpc('create_checkout', { p: person(5, { founding: false, name: 'Test Pending 5', picks: [{ dish_id: dishes[7].id, quantity: 8 }] }) }, { now: await at('2027-01-06 09:30') });
+      const c = await rpc('create_checkout', { p: person(5, { founding: false, name: 'Test Pending 5', postal_code: 'R4A 1A5', delivery_notes: '[Outside the Perimeter, customer confirmed within 5 km: West St. Paul] Back gate', picks: [{ dish_id: dishes[7].id, quantity: 8 }] }) }, { now: await at('2027-01-06 09:30') });
       assert.equal(c.ok, true, JSON.stringify(c));
       await go(page, 'payments');
       await page.getByText('Checkouts awaiting payment (1)').waitFor();
+      const pend = await page.locator('#admin-main').innerText();
+      assert.match(pend, /Out of town: West St\. Paul/); assert.match(pend, /R4A 1A5\. Customer says within 5 km of the Perimeter/);
       await shot(page, '08-payments'); await go(mob, 'payments'); await shot(mob, '08-payments');
       promptReply = 'seed-t1@example.com';   // a reference that was already used
       await page.getByRole('button', { name: 'Mark paid: Test Pending 5' }).click();
@@ -404,6 +406,17 @@ async function seed() {
       await page.getByText('Checkouts awaiting payment (0)').waitFor();
       assert.ok(dialogs.some((d) => /^confirm: Confirm that \$168/.test(d)));
       assert.equal((await rpc('admin_customers', {}, STAFF)).length, 6);
+      // Out-of-town customers carry a badge and can be listed on their own; the tag is not repeated in the notes.
+      await go(page, 'customers');
+      await page.getByText('6 of 6 customers (1 out of town)').waitFor();
+      await page.getByLabel('Out of town only').check();
+      await page.getByText('1 of 6 customers (1 out of town)').waitFor();
+      const c5 = await page.locator('[data-customer="t5@example.com"]').innerText();
+      assert.match(c5, /Out of town: West St\. Paul/); assert.match(c5, /Portage Ave, West St\. Paul, R4A 1A5/); assert.match(c5, /Back gate/); assert.doesNotMatch(c5, /\[Outside/);
+      await shot(page, '08b-customers-out-of-town');
+      const ootCsv = await csv(page, 'Customers CSV');
+      assert.match(ootCsv.lines[0], /,Out of town,Delivery notes$/);
+      await page.getByLabel('Out of town only').uncheck();
     });
 
     // ------------------------------------------------------------ guarantee

@@ -105,6 +105,14 @@
   function stat(n, label, cls) { return h("div", { class: "stat " + (cls || "") }, [h("div", { class: "n", text: String(n) }), h("div", { class: "l", text: label })]); }
   function pill(text, cls) { return h("span", { class: "pill " + (cls || ""), text: text }); }
 
+  // Out-of-town orders: checkout writes "[Outside the Perimeter, customer confirmed within 5 km: Town]"
+  // at the start of the delivery notes. These helpers read that tag so staff see a badge, not a note.
+  const OOT = /^\[Outside the Perimeter, customer confirmed within 5 km(?::\s*([^\]]*))?\]\s*/;
+  const outOfTown = (notes) => { const m = OOT.exec(notes || ""); return m ? { town: (m[1] || "").trim() } : null; };
+  const plainNotes = (notes) => (notes || "").replace(OOT, "");
+  const ootPill = (notes) => { const o = outOfTown(notes); return o ? pill("Out of town" + (o.town ? ": " + o.town : ""), "pill--warn") : null; };
+  const ootText = (notes) => { const o = outOfTown(notes); return o ? (o.town || "Yes") : ""; };
+
   // CSV download. Values that a spreadsheet could read as a formula are neutralised.
   function csvDownload(name, head, rows) {
     const esc = (v) => {
@@ -218,8 +226,8 @@
           [].concat.apply([], p.pack_list.map((o, i) => o.items.map((it) => [date, o.route_position || i + 1, o.name, it.name, it.quantity, (o.allergen_flags || []).map(allergenLabel).join("; "), o.allergen_notes])))), "btn--ghost"),
         btn("Final order export (CSV)", async () => {
           const rows = await F.rpc("admin_orders", { p_date: date }).catch((e) => { toast(errText(e), true); return null; });
-          if (rows) csvDownload("orders-" + date + ".csv", ["Delivery date", "Customer", "Email", "Phone", "Plan", "Meals", "Picks", "Picks source", "Subtotal", "Delivery fee", "Total", "Status", "Address", "Delivery notes", "Order ID"],
-            rows.map((o) => [o.delivery_date, o.name, o.email, o.phone, o.plan, o.meals, o.picks, o.picks_source, dollars(o.subtotal_cents), dollars(o.delivery_fee_cents), dollars(o.total_cents), o.status, o.address, o.delivery_notes, o.order_id]));
+          if (rows) csvDownload("orders-" + date + ".csv", ["Delivery date", "Customer", "Email", "Phone", "Plan", "Meals", "Picks", "Picks source", "Subtotal", "Delivery fee", "Total", "Status", "Address", "Out of town", "Delivery notes", "Order ID"],
+            rows.map((o) => [o.delivery_date, o.name, o.email, o.phone, o.plan, o.meals, o.picks, o.picks_source, dollars(o.subtotal_cents), dollars(o.delivery_fee_cents), dollars(o.total_cents), o.status, o.address, ootText(o.delivery_notes), plainNotes(o.delivery_notes), o.order_id]));
         }, "btn--ghost"),
         btn("Labels (" + labelCount + ")", () => openLabels(p, st), "")
       ]),
@@ -342,7 +350,8 @@
     const r = await F.rpc("admin_run_sheet", { p_date: date });
     const drops = r.drops;
     const addr = (d) => (d.unit ? d.unit + "-" : "") + d.line1 + ", " + d.postal_code;
-    const maps = (d) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(d.line1 + ", Winnipeg MB " + d.postal_code);
+    const maps = (d) => { const o = outOfTown(d.notes); return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(d.line1 + ", " + (o && o.town ? o.town : "Winnipeg") + " MB " + d.postal_code); };
+    const oot = drops.filter((d) => outOfTown(d.notes)).length;
     const done = drops.filter((d) => d.status === "delivered").length;
     const notOut = drops.filter((d) => d.status === "paid").length;
     async function move(i, delta) {
@@ -361,17 +370,17 @@
           if (res) { toast("Run started. " + res.drops + " customers notified."); render(); }
         }),
         btn("Print", () => window.print(), "btn--ghost"),
-        btn("Delivery CSV", () => csvDownload("delivery-" + date + ".csv", ["Delivery date", "Stop", "Name", "Phone", "Address", "Unit", "Postal code", "Delivery notes", "Meals", "Status", "Delivered at"],
-          drops.map((d, i) => [date, i + 1, d.name, d.phone, d.line1, d.unit, d.postal_code, d.notes, d.meals, d.status, d.delivered_at ? ts(d.delivered_at) : ""])), "btn--ghost")
+        btn("Delivery CSV", () => csvDownload("delivery-" + date + ".csv", ["Delivery date", "Stop", "Name", "Phone", "Address", "Unit", "Postal code", "Out of town", "Delivery notes", "Meals", "Status", "Delivered at"],
+          drops.map((d, i) => [date, i + 1, d.name, d.phone, d.line1, d.unit, d.postal_code, ootText(d.notes), plainNotes(d.notes), d.meals, d.status, d.delivered_at ? ts(d.delivered_at) : ""])), "btn--ghost")
       ]),
-      h("p", { text: F.longDate(date) + ": " + drops.length + " drops, " + done + " delivered, " + drops.reduce((s, d) => s + d.meals, 0) + " meals." }),
+      h("p", { text: F.longDate(date) + ": " + drops.length + " drops, " + done + " delivered, " + drops.reduce((s, d) => s + d.meals, 0) + " meals." + (oot ? " " + oot + " out of town." : "") }),
       drops.length ? h("div", { class: "cards" }, drops.map((d, i) => h("div", { class: "card drop" + (d.status === "delivered" ? " is-delivered" : "") }, [
         h("div", { class: "stop", text: String(i + 1) }),
         h("div", {}, [
-          h("h3", { text: d.name + " \u00b7 " + d.meals + " meals" }),
+          h("h3", {}, [d.name + " \u00b7 " + d.meals + " meals", outOfTown(d.notes) ? " " : null, ootPill(d.notes)]),
           h("p", { class: "addr" }, [h("a", { href: maps(d), target: "_blank", rel: "noopener", text: addr(d) })]),
           h("p", {}, [h("a", { href: "tel:" + d.phone, text: d.phone })]),
-          d.notes ? h("p", { class: "note", text: "Notes: " + d.notes }) : null,
+          plainNotes(d.notes) ? h("p", { class: "note", text: "Notes: " + plainNotes(d.notes) }) : null,
           h("p", { class: "small muted", text: d.status === "delivered" ? "Delivered " + ts(d.delivered_at) : d.status === "out_for_delivery" ? "Out for delivery since " + ts(d.out_at) : "Not out yet" }),
           h("div", { class: "actions no-print" }, [
             d.status === "delivered"
@@ -406,11 +415,11 @@
     function card(c) {
       const nc = c.next_charge;
       return h("div", { class: "card", "data-customer": c.email }, [
-        h("h3", {}, [c.name + " ", c.is_founding ? pill("Founding #" + c.founding_number, "pill--dark") : null, " ", c.status === "ended" ? pill("ended", "pill--warn") : null]),
+        h("h3", {}, [c.name + " ", c.is_founding ? pill("Founding #" + c.founding_number, "pill--dark") : null, " ", c.status === "ended" ? pill("ended", "pill--warn") : null, " ", ootPill(c.delivery_notes)]),
         h("dl", { class: "kv" }, [
           h("dt", { text: "Email" }), h("dd", {}, h("a", { href: "mailto:" + c.email, text: c.email })),
           h("dt", { text: "Phone" }), h("dd", {}, h("a", { href: "tel:" + c.phone, text: c.phone })),
-          h("dt", { text: "Address" }), h("dd", { text: c.address }),
+          h("dt", { text: "Address" }), h("dd", { text: outOfTown(c.delivery_notes) && outOfTown(c.delivery_notes).town ? (c.address || "").replace(", Winnipeg,", ", " + outOfTown(c.delivery_notes).town + ",") : c.address }),
           h("dt", { text: "Plan" }), h("dd", { text: c.plan || "" }),
           h("dt", { text: "Start date" }), h("dd", { text: c.start_date ? F.longDate(c.start_date) : "" }),
           h("dt", { text: "Weeks paid" }), h("dd", { text: c.weeks_paid + (c.paid_through ? " (paid through " + F.plainDate(c.paid_through) + ")" : "") }),
@@ -420,7 +429,7 @@
           h("dt", { text: "$250 credit" }), h("dd", { text: creditText(c.credit) }),
           h("dt", { text: "Guarantee claims" }), h("dd", { text: String(c.guarantee_claims) }),
           h("dt", { text: "Allergies" }), h("dd", { text: ((c.allergen_flags || []).map(allergenLabel).join(", ") || "None flagged") + (c.allergen_notes ? ". " + c.allergen_notes : "") }),
-          h("dt", { text: "Delivery notes" }), h("dd", { text: c.delivery_notes || "" })
+          h("dt", { text: "Delivery notes" }), h("dd", { text: plainNotes(c.delivery_notes) })
         ]),
         h("div", { class: "actions" }, [
           c.status === "active" && nc ? btn("Record weekly payment", async () => {
@@ -443,20 +452,23 @@
     }
     function draw() {
       const q = state.search.trim().toLowerCase();
-      const shown = list.filter((c) => !q || [c.name, c.email, c.phone, c.address, c.plan].join(" ").toLowerCase().indexOf(q) >= 0);
+      const shown = list.filter((c) => (!state.ootOnly || outOfTown(c.delivery_notes)) && (!q || [c.name, c.email, c.phone, c.address, c.plan, c.delivery_notes].join(" ").toLowerCase().indexOf(q) >= 0));
       holder.replaceChildren.apply(holder, shown.map(card));
-      count.textContent = shown.length + " of " + list.length + " customers";
+      const ootAll = list.filter((c) => outOfTown(c.delivery_notes)).length;
+      count.textContent = shown.length + " of " + list.length + " customers" + (ootAll ? " (" + ootAll + " out of town)" : "");
     }
     const search = input("search", state.search, { class: "search", placeholder: "Name, email, phone or address" });
     search.addEventListener("input", () => { state.search = search.value; draw(); });
+    const ootOnly = tick("Out of town only", !!state.ootOnly);
+    ootOnly.box.addEventListener("change", (e) => { state.ootOnly = e.target.checked; draw(); });
     draw();
     return [
       h("h1", { text: "Customers" }),
-      h("div", { class: "toolbar" }, [field("Search", search),
-        btn("Customers CSV", () => csvDownload("customers.csv", ["Name", "Email", "Phone", "Address", "Plan", "Founding number", "Status", "Start date", "Weeks paid", "Paid through", "Total paid", "Next charge date", "Next charge", "Credit status", "Credit expires", "Guarantee claims", "Allergies", "Allergy notes", "Delivery notes"],
+      h("div", { class: "toolbar" }, [field("Search", search), ootOnly,
+        btn("Customers CSV", () => csvDownload("customers.csv", ["Name", "Email", "Phone", "Address", "Plan", "Founding number", "Status", "Start date", "Weeks paid", "Paid through", "Total paid", "Next charge date", "Next charge", "Credit status", "Credit expires", "Guarantee claims", "Allergies", "Allergy notes", "Out of town", "Delivery notes"],
           list.map((c) => [c.name, c.email, c.phone, c.address, c.plan, c.founding_number, c.status, c.start_date, c.weeks_paid, c.paid_through, dollars(c.total_paid_cents),
             c.next_charge ? c.next_charge.delivery_date : "", c.next_charge ? dollars(c.next_charge.total_cents) : "", c.credit ? creditText(c.credit) : "", c.credit && c.credit.expires_at ? F.dateOf(c.credit.expires_at) : "",
-            c.guarantee_claims, (c.allergen_flags || []).map(allergenLabel).join("; "), c.allergen_notes, c.delivery_notes])), "btn--ghost")]),
+            c.guarantee_claims, (c.allergen_flags || []).map(allergenLabel).join("; "), c.allergen_notes, ootText(c.delivery_notes), plainNotes(c.delivery_notes)])), "btn--ghost")]),
       count, holder
     ];
   }
@@ -469,14 +481,16 @@
       h("h2", { text: "Checkouts awaiting payment (" + p.open.length + ")" }),
       h("p", { class: "small muted", text: "A spot counts only when payment is confirmed. Mark a checkout paid only after the money has arrived." }),
       p.open.length ? h("div", { class: "cards cards--2" }, p.open.map((c) => h("div", { class: "card" }, [
-        h("h3", {}, [c.name + " ", c.is_founding ? pill("Founding 24", "pill--dark") : null]),
+        h("h3", {}, [c.name + " ", c.is_founding ? pill("Founding 24", "pill--dark") : null, " ", ootPill(c.delivery_notes)]),
         h("dl", { class: "kv" }, [
           h("dt", { text: "Email" }), h("dd", {}, h("a", { href: "mailto:" + c.email, text: c.email })),
           h("dt", { text: "Phone" }), h("dd", {}, h("a", { href: "tel:" + c.phone, text: c.phone })),
           h("dt", { text: "Plan" }), h("dd", { text: c.plan.name + (c.is_founding ? ", " + c.weeks + " weeks upfront" : ", first week") }),
           h("dt", { text: "Total" }), h("dd", { text: F.money(c.total_cents) + (c.delivery_fee_cents ? " (includes " + F.money(c.delivery_fee_cents) + " delivery)" : " (free delivery)") }),
           h("dt", { text: "First delivery" }), h("dd", { text: F.longDate(c.first_delivery_date) }),
-          h("dt", { text: "Hold expires" }), h("dd", { text: ts(c.hold_expires_at) })
+          h("dt", { text: "Hold expires" }), h("dd", { text: ts(c.hold_expires_at) }),
+          outOfTown(c.delivery_notes) ? h("dt", { text: "Out of town" }) : null,
+          outOfTown(c.delivery_notes) ? h("dd", { text: (outOfTown(c.delivery_notes).town || "Town not given") + ", " + (c.postal_code || "") + ". Customer says within 5 km of the Perimeter. Check the address before confirming." }) : null
         ]),
         h("div", { class: "actions" }, btn("Mark paid: " + c.name, async () => {
           if (!confirm("Confirm that " + F.money(c.total_cents) + " has arrived from " + c.name + "?\n\nThis confirms their spot and sends the payment confirmation.")) return;
