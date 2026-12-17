@@ -189,6 +189,32 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.context().close();
   });
 
+  await step('a postal code just outside Winnipeg asks whether the address is within 5 km of the Perimeter; yes plus a town continues, no is turned away', async () => {
+    const p = await page();
+    await p.goto(BASE + '/checkout.html?plan=essential');
+    await p.waitForSelector('input[name=plan]');
+    await p.click('#pick-next');
+    await fillAddress(p, { name: 'Paul Nearby', email: 'nearby@example.com', postal: 'R4A 1A1' });
+    await p.locator('#co-postal').blur();
+    await p.waitForSelector('#co-nearby');
+    await p.click('#co-submit');
+    assert.equal(await p.locator('#pay').count(), 0, 'cannot continue without an answer');
+    await p.check('#co-nearby input[value=no]');
+    await p.waitForSelector('#area-note a');
+    await p.check('#co-nearby input[value=yes]');
+    await p.click('#co-submit');
+    assert.equal(await p.locator('#pay').count(), 0, 'needs the town');
+    await p.fill('#co-town', 'West St. Paul');
+    await p.fill('#co-notes', 'Side door');
+    await shot(p, 'checkout-nearby');
+    await p.click('#co-submit');
+    await p.waitForFunction(() => !document.querySelector('#co-nearby'));
+    const row = (await lib.sql(`select contact->>'delivery_notes' n from checkouts where email = 'nearby@example.com'`))[0];
+    assert.equal(row.n, '[Outside the Perimeter, customer confirmed within 5 km: West St. Paul] Side door');
+    await lib.sql(`update checkouts set status = 'cancelled' where status = 'open'`);
+    await p.context().close();
+  });
+
   await step('out-of-area address is turned away at entry with a waitlist offer; the waitlist needs the emailed link before it gives a position', async () => {
     const p = await page();
     await p.goto(BASE + '/checkout.html?plan=essential');
@@ -197,7 +223,7 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await fillAddress(p, { name: 'Brandon Buyer', email: 'brandon@example.com', postal: 'R7A 1A1' });
     await p.locator('#co-postal').blur();
     await p.waitForSelector('#area-note a');
-    assert.match(await p.textContent('#area-note'), /Winnipeg addresses only/);
+    assert.match(await p.textContent('#area-note'), /across Winnipeg and up to 5 km outside the Perimeter/);
     await p.click('#co-submit');
     assert.equal(await p.locator('#pay').count(), 0, 'cannot reach payment');
     await shot(p, 'checkout-out-of-area');

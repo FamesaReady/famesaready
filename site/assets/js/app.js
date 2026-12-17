@@ -219,10 +219,16 @@
 
   // ---------------------------------------------------------------- forms
   F.postalOk = function (v) { return /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test((v || "").trim()); };
-  F.inArea = function (postal, site) {
+  function prefixMatch(postal, list) {
     var p = (postal || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    return (site.delivery.postal_prefixes || []).some(function (pre) { return p.indexOf(String(pre).toUpperCase()) === 0; });
-  };
+    return (list || []).some(function (pre) { return pre && p.indexOf(String(pre).toUpperCase()) === 0; });
+  }
+  F.inArea = function (postal, site) { return prefixMatch(postal, site.delivery.postal_prefixes); };
+  // Postal codes near the city that may be inside the zone. The customer is asked to confirm the
+  // address is within 5 km outside the Perimeter; no address lookup is used.
+  F.nearArea = function (postal, site) { return !F.inArea(postal, site) && prefixMatch(postal, site.delivery.nearby_prefixes); };
+  F.AREA_TEXT = "We deliver across Winnipeg and up to 5 km outside the Perimeter.";
+  F.NEARBY_NOTE = "Outside the Perimeter, customer confirmed within 5 km";
   F.fieldError = function (input, msg) {
     var id = input.id + "-error", el = document.getElementById(id);
     if (!el) {

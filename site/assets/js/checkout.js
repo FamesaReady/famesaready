@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
       h("h1", { text: "Address and delivery day", style: "font-size:1.8rem;margin-bottom:0" }),
       h("div", { class: "callout" }, [
         h("p", {}, [h("b", { text: "First delivery: " }), F.longDate(S.ctx.first_delivery_date) + "."]),
-        h("p", { class: "small", text: "Deliveries are every " + F.weekday(S.ctx.first_delivery_date) + ", to Winnipeg addresses." })
+        h("p", { class: "small", text: "Deliveries are every " + F.weekday(S.ctx.first_delivery_date) + ". " + F.AREA_TEXT })
       ]),
       field("co-name", "Full name", "text", v.name, { autocomplete: "name", required: true }),
       h("div", { class: "row2" }, [
@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function read() {
       S.form = { name: F.$("#co-name").value.trim(), email: F.$("#co-email").value.trim(), phone: F.$("#co-phone").value.trim(),
         address_line1: F.$("#co-line1").value.trim(), unit: F.$("#co-unit").value.trim(), city: "Winnipeg",
-        postal_code: F.$("#co-postal").value.trim(), delivery_notes: F.$("#co-notes").value.trim(),
+        postal_code: F.$("#co-postal").value.trim(), delivery_notes: F.$("#co-notes").value.trim(), nearby_answer: nearAnswer, nearby_town: nearTown,
         allergen_flags: flags(), allergen_notes: F.$("#co-allergy-notes").value.trim() };
     }
     // Saved-allergy check against the meals just picked.
@@ -151,18 +151,49 @@ document.addEventListener("DOMContentLoaded", function () {
           h("button", { type: "button", class: "link-btn", text: "Change my picks", onclick: function () { read(); step1(); } })])
       ]) : null);
     }
-    // Validate Winnipeg at entry. Out-of-area is turned away politely here, never at payment.
+    // Validate the delivery area at entry, by postal code only. Out-of-area is turned away politely here, never at payment.
+    // Winnipeg codes are accepted. Nearby codes ask the customer to confirm the address is within 5 km outside the Perimeter.
     // The notice is only redrawn when its state changes, so a tap on its link is never lost to a redraw.
-    var areaState = "";
+    var areaState = "", nearAnswer = v.nearby_answer || "", nearTown = v.nearby_town || "";
+    function outNotice() {
+      return h("div", { class: "callout callout--warn" }, [h("p", {}, ["Thank you for your interest. " + F.AREA_TEXT + " ", waitlistLink("out_of_area", "Join the waitlist for your area")])]);
+    }
+    function nearbyQuestion() {
+      var follow = h("div", {});
+      function draw() {
+        F.set(follow, nearAnswer === "no" ? outNotice() : nearAnswer === "yes" ? h("div", { class: "field" }, [
+          h("label", { for: "co-town", text: "Town or municipality" }),
+          h("input", { id: "co-town", type: "text", value: nearTown, maxlength: 80, autocomplete: "address-level2", oninput: function (e) { nearTown = e.target.value; if (nearTown.trim().length >= 2) F.fieldError(e.target, ""); } }),
+          h("span", { class: "hint", text: "For example West St. Paul or Headingley. We check every address before the first delivery." })
+        ]) : null);
+      }
+      function radio(val, label) {
+        return h("label", {}, [h("input", { type: "radio", name: "co-nearby", value: val, checked: nearAnswer === val, onchange: function () { nearAnswer = val; draw(); } }), label]);
+      }
+      draw();
+      return h("div", { class: "callout", id: "co-nearby" }, [
+        h("fieldset", { class: "field" }, [
+          h("legend", { text: "This postal code is outside Winnipeg. Is the address within 5 km outside the Perimeter Highway?" }),
+          h("div", { class: "checks" }, [radio("yes", "Yes, within 5 km"), radio("no", "No, farther than 5 km")])
+        ]),
+        follow
+      ]);
+    }
     function areaCheck() {
-      var p = F.$("#co-postal"), v = p.value.trim();
-      var state = !v ? "" : !F.postalOk(v) ? "bad" : F.inArea(v, s) ? "ok" : "out";
+      var p = F.$("#co-postal"), val = p.value.trim();
+      var state = !val ? "" : !F.postalOk(val) ? "bad" : F.inArea(val, s) ? "ok" : F.nearArea(val, s) ? "near" : "out";
       if (state === "bad") F.fieldError(p, "Please enter a postal code like R3C 1A1."); else if (state) F.fieldError(p, "");
       if (state !== areaState) {
         areaState = state;
-        F.set(areaNote, state === "out" ? h("div", { class: "callout callout--warn" }, [h("p", {}, ["Thank you for your interest. We deliver to Winnipeg addresses only at launch. ", waitlistLink("out_of_area", "Join the waitlist for your area")])]) : null);
+        F.set(areaNote, state === "out" ? outNotice() : state === "near" ? nearbyQuestion() : null);
       }
-      return state === "" || state === "ok";
+      return state === "" || state === "ok" || (state === "near" && nearAnswer === "yes");
+    }
+    // A nearby address is recorded in the delivery notes so staff can check the distance.
+    function withNearby(notes) {
+      if (areaState !== "near" || nearAnswer !== "yes") return notes;
+      var tag = "[" + F.NEARBY_NOTE + (nearTown.trim() ? ": " + nearTown.trim() : "") + "]";
+      return (tag + (notes ? " " + notes : "")).slice(0, 500);
     }
     F.$("#co-postal").addEventListener("blur", areaCheck);
     allergyCheck();
@@ -178,9 +209,14 @@ document.addEventListener("DOMContentLoaded", function () {
       chk("#co-line1", S.form.address_line1.length < 3, "Please enter your street address.");
       chk("#co-postal", !F.postalOk(S.form.postal_code), "Please enter a postal code like R3C 1A1.");
       if (!ok) { first.focus(); return; }
-      if (!areaCheck()) { F.$("#co-postal").focus(); return; }
+      if (!areaCheck()) {
+        if (areaState === "near" && !nearAnswer) F.$("#co-nearby input").focus(); else F.$("#co-postal").focus();
+        return;
+      }
+      if (areaState === "near" && nearTown.trim().length < 2) { F.fieldError(F.$("#co-town"), "Please enter the town or municipality."); F.$("#co-town").focus(); return; }
       var btn = F.$("#co-submit"); btn.disabled = true; btn.textContent = "One moment";
-      var payload = Object.assign({}, S.form, { plan: S.plan.slug, founding: S.founding, picks: S.picker ? S.picker.get() : [] });
+      var payload = Object.assign({}, S.form, { delivery_notes: withNearby(S.form.delivery_notes), plan: S.plan.slug, founding: S.founding, picks: S.picker ? S.picker.get() : [] });
+      delete payload.nearby_answer; delete payload.nearby_town;
       F.rpc("create_checkout", { p: payload }).then(function (r) {
         btn.disabled = false; btn.textContent = "Continue to payment";
         if (r.ok) { S.checkout = r.checkout; remember(r.checkout.token); msg(null); step3(); return; }
@@ -192,7 +228,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function handleError(r) {
     var f = S.site.founding;
     switch (r.error) {
-      case "out_of_area": msg("We deliver to Winnipeg addresses only at launch.", waitlistLink("out_of_area", "Join the waitlist for your area")); break;
+      case "out_of_area": msg(F.AREA_TEXT, waitlistLink("out_of_area", "Join the waitlist for your area")); break;
       case "founding_full": case "founding_closed":
         F.site(true).then(function (s) { S.site = s; S.founding = false; step1();
           msg(f.name + " has just closed. You can continue with a regular weekly plan, or", waitlistLink("founding_full", "join the waitlist")); });

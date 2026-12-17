@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", function () {
       h("li", {}, [h("h3", { text: "Delivered " + day(0) }), h("p", { text: "Every " + day(0) + ", to your door in Winnipeg. You get a reminder the day before and a notice when your box is out and when it lands." })])
     ]);
     F.set("#delivery-rule", F.money(s.delivery.fee_cents) + " flat per delivery. Free on orders over " + F.money(s.delivery.free_over_cents) + ". The fee is shown on every plan and again before you pay.");
-    F.set("#delivery-area", "Winnipeg addresses only at launch.");
+    F.set("#delivery-area", F.AREA_TEXT);
     F.set("#kitchen", "Every meal is cooked in a commercial kitchen in Winnipeg" + (s.brand.kitchen ? " (" + s.brand.kitchen + ")" : "") + ".");
     F.set("#eat-first-intro", "One delivery day means your last meals are eaten later in the week. So every dish carries an eat-first order.");
     F.set("#eat-first", s.eat_first.map(function (e) { return h("div", { class: "card" }, [h("h3", { text: e.label }), h("p", { text: e.text })]); }));

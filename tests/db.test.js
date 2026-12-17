@@ -109,10 +109,13 @@ test('the browser cannot set the price: extra fields are ignored', async () => {
 });
 
 test('out-of-area addresses are rejected before payment', async () => {
-  assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'R0C 1A0' }) })).error, 'out_of_area');
+  assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'R6W 1A1' }) })).error, 'out_of_area');
+  assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'T2P 1A1' }) })).error, 'out_of_area');
   assert.equal((await rpc('create_checkout', { p: person({ city: 'Brandon', postal_code: 'R7A 1A1' }) })).error, 'out_of_area');
   assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'nonsense' }) })).error, 'out_of_area');
   assert.equal((await sql(`select count(*)::int c from checkouts where status = 'open'`))[0].c, 0);
+  // Codes around the city (within 5 km outside the Perimeter, confirmed by the customer) are served.
+  assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'R4A 1A1' }) })).ok, true);
 });
 
 test('#2 a spot counts only when payment is confirmed; payment is recorded once', async () => {
@@ -690,7 +693,7 @@ test('account: customers see only their own data; address changes skip locked or
   assert.equal(moved.ok, true);
   const rows = await sql(`select delivery_date::text d, address->>'line1' l from orders where customer_id = (select id from customers where email = $1) order by 1`, [a.p.email]);
   assert.deepEqual(rows.map(r => r.l), [`${a.p.address_line1}`, `${a.p.address_line1}`, '55 New St', '55 New St']);
-  assert.equal((await rpc('update_my_details', { p: { address_line1: '1 Far Rd', postal_code: 'R0A 0A0' } }, { email: a.p.email })).error, 'out_of_area');
+  assert.equal((await rpc('update_my_details', { p: { address_line1: '1 Far Rd', postal_code: 'R6W 0A0' } }, { email: a.p.email })).error, 'out_of_area');
 });
 
 test('gateway renewals add one paid Tuesday each and are recorded once', async () => {
