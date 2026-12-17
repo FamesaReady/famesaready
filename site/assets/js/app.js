@@ -223,11 +223,13 @@
     var p = (postal || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     return (list || []).some(function (pre) { return pre && p.indexOf(String(pre).toUpperCase()) === 0; });
   }
-  F.inArea = function (postal, site) { return prefixMatch(postal, site.delivery.postal_prefixes); };
+  // "excluded_prefixes" (Brandon: R7A, R7B, R7C) are never served, whatever the other lists say.
+  function excluded(postal, site) { return prefixMatch(postal, site.delivery.excluded_prefixes); }
+  F.inArea = function (postal, site) { return !excluded(postal, site) && prefixMatch(postal, site.delivery.postal_prefixes); };
   // Manitoba postal codes outside Winnipeg ("nearby_prefixes", R by default): the customer gives
   // their town, which is written into the delivery notes and shown to staff as "Out of town".
-  F.nearArea = function (postal, site) { return !F.inArea(postal, site) && prefixMatch(postal, site.delivery.nearby_prefixes); };
-  F.AREA_TEXT = "We deliver across Manitoba.";
+  F.nearArea = function (postal, site) { return !excluded(postal, site) && !F.inArea(postal, site) && prefixMatch(postal, site.delivery.nearby_prefixes); };
+  F.AREA_TEXT = "We deliver across Manitoba, except Brandon.";
   F.NEARBY_NOTE = "Out of town";
   F.fieldError = function (input, msg) {
     var id = input.id + "-error", el = document.getElementById(id);

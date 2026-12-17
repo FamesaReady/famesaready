@@ -752,7 +752,8 @@
     { key: "delivery", title: "Delivery fee and area", fields: [
       ["fee_cents", "Delivery fee ($)", "money"], ["free_over_cents", "Free delivery on orders over ($)", "money"],
       ["city", "City", "text"], ["postal_prefixes", "Postal code prefixes served", "list", null, "Separate with commas, for example R2, R3"],
-      ["nearby_prefixes", "Out-of-town postal prefixes (customer gives their town; marked Out of town)", "list", null, "R covers all of Manitoba. Separate with commas."] ] },
+      ["nearby_prefixes", "Out-of-town postal prefixes (customer gives their town; marked Out of town)", "list", null, "R covers all of Manitoba. Separate with commas."],
+      ["excluded_prefixes", "Postal prefixes never served", "list", null, "Brandon is R7A, R7B, R7C. Separate with commas."] ] },
     { key: "capacity", title: "Capacity", fields: [["max_active_customers", "Most active customers at once", "int"]] },
     { key: "policies", title: "Ordering rules", fields: [
       ["default_picks", "If a customer has not picked by the Friday close", "select", null, null, [["staff_review", "Staff review: nothing is chosen for them"], ["repeat_last_week", "Repeat their last week's picks"]]],

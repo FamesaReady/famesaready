@@ -34,7 +34,8 @@ insert into settings(key, value) values
   "free_over_cents": 20000,
   "city": "Winnipeg",
   "postal_prefixes": ["R2", "R3"],
-  "nearby_prefixes": ["R"]
+  "nearby_prefixes": ["R"],
+  "excluded_prefixes": ["R7A", "R7B", "R7C"]
 }'),
 ('founding', '{
   "enabled": true,

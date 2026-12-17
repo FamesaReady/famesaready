@@ -116,7 +116,9 @@ test('out-of-area addresses are rejected before payment', async () => {
   assert.equal((await sql(`select count(*)::int c from checkouts where status = 'open'`))[0].c, 0);
   // Every Manitoba code is served: Winnipeg as before, the rest marked out of town.
   assert.equal((await rpc('create_checkout', { p: person({ postal_code: 'R4A 1A1' }) })).ok, true);
-  assert.equal((await rpc('create_checkout', { p: person({ email: 'brandon@example.com', postal_code: 'R7A 1A1' }) })).ok, true);
+  assert.equal((await rpc('create_checkout', { p: person({ email: 'steinbach@example.com', postal_code: 'R5G 1A1' }) })).ok, true);
+  // Brandon is excluded.
+  for (const pc of ['R7A 1A1', 'R7B 2B2', 'R7C 3C3']) assert.equal((await rpc('create_checkout', { p: person({ email: 'brandon@example.com', postal_code: pc }) })).error, 'out_of_area');
 });
 
 test('#2 a spot counts only when payment is confirmed; payment is recorded once', async () => {

@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var F = window.FAMESA, h = F.h, reason = F.param("reason") || "";
   var leads = {
-    out_of_area: ["We are not in your area yet.", "FAMESA Ready delivers across Manitoba. Leave your details and we will email you if that changes."],
+    out_of_area: ["We are not in your area yet.", "FAMESA Ready delivers across Manitoba, except Brandon. Leave your details and we will email you if that changes."],
     checkout_not_open: ["Ordering opens shortly.", "Leave your details and we will email you as soon as ordering opens."],
     founding_full: ["All spots are taken.", "Leave your details and we will email you when a spot opens."],
     after_deadline: ["Join the waitlist.", "Leave your details and we will email you when a spot opens."]

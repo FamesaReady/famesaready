@@ -194,16 +194,16 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.goto(BASE + '/checkout.html?plan=essential');
     await p.waitForSelector('input[name=plan]');
     await p.click('#pick-next');
-    await fillAddress(p, { name: 'Brandon Buyer', email: 'brandon-ok@example.com', postal: 'R7A 1A1' });
+    await fillAddress(p, { name: 'Steinbach Buyer', email: 'steinbach@example.com', postal: 'R5G 1A1' });
     await p.locator('#co-postal').blur();
     await p.waitForSelector('#co-town');
-    await p.fill('#co-town', 'Brandon');
+    await p.fill('#co-town', 'Steinbach');
     await p.fill('#co-notes', 'Side door');
     await shot(p, 'checkout-out-of-town');
     await p.click('#co-submit');
     await p.waitForFunction(() => !document.querySelector('#co-town'));
-    let row = (await lib.sql(`select contact->>'delivery_notes' n from checkouts where email = 'brandon-ok@example.com'`))[0];
-    assert.equal(row.n, '[Out of town: Brandon] Side door');
+    let row = (await lib.sql(`select contact->>'delivery_notes' n from checkouts where email = 'steinbach@example.com'`))[0];
+    assert.equal(row.n, '[Out of town: Steinbach] Side door');
     await p.context().close();
     // The town is optional: nothing blocks the order without it.
     const q = await page();
@@ -224,10 +224,10 @@ async function paidViaApi(over = {}) {   // a paid customer without the browser
     await p.goto(BASE + '/checkout.html?plan=essential');
     await p.waitForSelector('input[name=plan]');
     await p.click('#pick-next');
-    await fillAddress(p, { name: 'Brandon Buyer', email: 'brandon@example.com', postal: 'T2P 1A1' });
+    await fillAddress(p, { name: 'Brandon Buyer', email: 'brandon@example.com', postal: 'R7A 1A1' });
     await p.locator('#co-postal').blur();
     await p.waitForSelector('#area-note a');
-    assert.match(await p.textContent('#area-note'), /We deliver across Manitoba/);
+    assert.match(await p.textContent('#area-note'), /We deliver across Manitoba, except Brandon/);
     await p.click('#co-submit');
     assert.equal(await p.locator('#pay').count(), 0, 'cannot reach payment');
     await shot(p, 'checkout-out-of-area');
