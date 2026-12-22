@@ -128,3 +128,5 @@ details.card[open] > summary { margin-bottom: 14px; }
   body.labels-mode .label:last-child { break-after: auto; page-break-after: auto; }
 }
 body.labels-mode .admin-shell { display: none; }
+
+#square-status code { word-break: break-all; }

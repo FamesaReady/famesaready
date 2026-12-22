@@ -19,13 +19,14 @@ All database work goes through the SQL functions in `supabase/migrations`. These
 _shared/db.ts                service-role database client, CORS and JSON helpers
 _shared/format.ts            money, dates, Winnipeg time, {placeholder} filling
 _shared/emails.ts            the ten queued email templates and the waitlist verification email
-_shared/gateways.ts          payment adapters: manual, stripe
+_shared/gateways.ts          payment adapters: manual, square, stripe
+_shared/square.ts            Square payment page, webhook signature check, webhook events, connection check
 _shared/stripe-signature.ts  Stripe webhook signature check (Web Crypto)
 _shared/stripe-events.ts     what each Stripe event does in the database
 _shared/mailer.ts            Resend sender, and the default sender address
 _shared/waitlist.ts          waitlist sign-up: checks, database call, verification email
-payments/index.ts            POST {token} -> manual instructions or a redirect URL
-payment-webhook/index.ts     Stripe webhook endpoint
+payments/index.ts            POST {token} -> manual instructions or a redirect URL; staff-only Square connection check
+payment-webhook/index.ts     Stripe and Square webhook endpoint
 send-emails/index.ts         scheduled task runner and email sender
 waitlist/index.ts            POST {name, email, ...} -> emails the verification link
 _tests/                      offline tests and fixtures taken from the real SQL
@@ -39,6 +40,12 @@ _tests/                      offline tests and fixtures taken from the real SQL
 | --- | --- | --- | --- |
 | `SITE_ORIGIN` | `payments` | Recommended | The site address allowed to call `payments` from a browser, for example `https://ready.example.com`. Defaults to `*`. |
 | `SITE_URL` | `payments`, `send-emails`, `waitlist` | Recommended | Used to build the return link after payment and the links in emails, when `brand.site_url` is empty in settings. No trailing slash needed. If neither is set, `payments` falls back to the page's own address and emails go out without link buttons. |
+| `SQUARE_ACCESS_TOKEN` | `payments` | Only when the gateway is `square` | The access token of the owner's Square application (Production, or Sandbox for a rehearsal). |
+| `SQUARE_WEBHOOK_SIGNATURE_KEY` | `payment-webhook` | Only when the gateway is `square` | The signature key of the Square webhook subscription. Without it every Square webhook is refused, so paid orders are not confirmed. |
+| `SQUARE_LOCATION_ID` | `payments` | Optional | The Square location that takes the money. Unset: the account's main location. |
+| `SQUARE_ENVIRONMENT` | `payments` | Optional | `sandbox` for test payments. Unset or anything else: production. |
+| `SQUARE_WEBHOOK_URL` | `payments`, `payment-webhook` | Optional | The webhook address exactly as saved in Square. Unset: `SUPABASE_URL` + `/functions/v1/payment-webhook`. |
+| `SQUARE_VERSION` | `payments` | Optional | A `Square-Version` header value. Unset: the Square application's own API version. |
 | `STRIPE_SECRET_KEY` | `payments` | Only when the gateway is `stripe` | Use a test key (`sk_test_...`) until the test run passes. |
 | `STRIPE_WEBHOOK_SECRET` | `payment-webhook` | Only when the gateway is `stripe` | The signing secret (`whsec_...`) of the webhook endpoint. Without it every webhook is refused. |
 | `CRON_SECRET` | `send-emails` | No | Not needed with the schedule below, which uses a secret the database makes for itself. Set it only to call `send-emails` from somewhere else: that caller must send the same value in the `x-cron-secret` header. |
@@ -96,6 +103,7 @@ The gateway is the `gateway` value in the `payment` settings row, set in Admin. 
 | Gateway | What `payments` returns |
 | --- | --- |
 | `manual` | `{ ok: true, mode: "manual", instructions }`. The instructions are the text entered in Admin. An admin marks the order paid by hand. |
+| `square` | `{ ok: true, mode: "redirect", url }`. The browser goes to a Square payment page. |
 | `stripe` | `{ ok: true, mode: "redirect", url }`. The browser goes to Stripe Checkout. |
 | anything else | An error: `gateway_not_configured` (HTTP 503). |
 
@@ -135,6 +143,26 @@ Subscribe it to these events:
 Replies: 400 for a missing or wrong signature (or a timestamp more than 5 minutes old), 500 if the database call fails so Stripe retries, 200 otherwise. The database decides whether the amount matches and whether a spot is still free. A refusal such as `overflow` or `amount_mismatch` is recorded there and still answered with 200, because retrying would not change it.
 
 When the gateway is `stripe`, the database holds a spot for at least 40 minutes, whatever `hold_minutes` says. Stripe keeps a checkout page open for at least 30 minutes, so a shorter hold could lapse while the customer is still paying.
+
+### Square
+
+**Status: written from Square's published API and covered by offline tests with a stand-in for Square. It has not been run against a live Square account.** Do the test order in `docs/SETUP.md` before relying on it.
+
+What the Square adapter creates: one payment link (`POST /v2/online-checkout/payment-links`, `quick_pay`) for exactly the checkout's total in CAD, with tipping off, the customer's email filled in, a return address of `checkout.html?token=...&paid=1`, and a payment note `FAMESA Ready order <checkout token>`. The same checkout asked for twice gets the same link (idempotency key). Square's order id is saved on the open checkout (`checkout_gateway_started`).
+
+`payment-webhook` treats a request with an `x-square-hmacsha256-signature` header as Square's. The signature is HMAC-SHA256 over the webhook address followed by the raw body, base64, with the subscription's signature key. Subscribe to `payment.created` and `payment.updated`.
+
+| Square event | What happens |
+| --- | --- |
+| `payment.created`, `payment.updated` with status `COMPLETED` | The checkout is found from the payment note, or from the saved Square order id. `confirm_payment` is called with Square's `amount_money` (a tip is never counted). |
+| the same, for a payment that is not from the website (a sale at the till, an invoice) | Acknowledged and ignored. |
+| any other status or event | Acknowledged and ignored. |
+
+Replies: 400 for a missing or wrong signature, 500 if the database call fails so Square retries, 200 otherwise.
+
+Square takes one payment per order. It does not renew a weekly plan by itself, so `record_renewal` is never called for Square; staff record later weeks in Admin. The hold on a spot is at least 40 minutes with Square, as with Stripe.
+
+`POST {"action": "square_status"}` to `payments` with a signed-in staff session returns whether the keys are saved and what Square says about the location. It never returns a key. Admin, Settings, Square account uses it.
 
 ## Scheduled emails
 
