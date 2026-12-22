@@ -657,6 +657,29 @@ async function seed() {
     });
 
     // ------------------------------------------------------------ sign out, and the API refuses non-staff
+    await step('settings: Square can be chosen as the gateway, and the connection check says what is missing or that it is connected', async () => {
+      await go(page, 'settings');
+      const pay = page.locator('form[data-setting="payment"]');
+      assert.deepEqual(await pay.getByLabel('Gateway').locator('option').allTextContents(),
+        ['Not chosen yet (checkout closed)', 'Manual: staff confirm each payment', 'Square (card)', 'Stripe (card)']);
+      const card = page.locator('#square-card');
+      await card.getByRole('button', { name: 'Check Square connection' }).click();
+      await card.getByText('Square is not ready yet:').waitFor();
+      assert.equal(await card.locator('#square-problems li').count(), 2);
+      assert.match(await card.innerText(), /Access token: not saved/);
+      assert.match(await card.innerText(), /https:\/\/example\.supabase\.co\/functions\/v1\/payment-webhook/);
+      await shot(page, '13-square-not-ready');
+      await fetch(BASE + '/__test/square', { method: 'POST', body: JSON.stringify({ environment: 'sandbox', access_token_set: true, location_id_set: false, webhook_key_set: true,
+        webhook_url: 'https://example.supabase.co/functions/v1/payment-webhook',
+        location: { id: 'LOC9', name: 'Test Kitchen', business_name: 'Test Catering', currency: 'CAD', country: 'CA', status: 'ACTIVE', card_processing: true }, problems: [], ready: true }) });
+      await card.getByRole('button', { name: 'Check Square connection' }).click();
+      await card.getByText('Square is connected.').waitFor();
+      const t = await card.innerText();
+      assert.match(t, /Mode: Sandbox \(test payments only, no real money\)/);
+      assert.match(t, /Square account: Test Catering, Test Kitchen \(CAD\)/);
+      assert.match(t, /Card payments: switched on/);
+      await shot(page, '13-square-connected');
+    });
     await step('settings: staff set their own password and sign in with it', async () => {
       await go(page, 'settings');
       const f = page.locator('#password-form');

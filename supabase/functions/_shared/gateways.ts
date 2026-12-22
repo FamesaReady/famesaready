@@ -4,13 +4,20 @@
 // Amounts always come from the checkout summary the database computed. Nothing here
 // reads a price, quantity or discount from the browser.
 import { type Json, money } from "./format.ts";
+import { createSquarePaymentLink, SquareError } from "./square.ts";
 
 export type PaymentResult =
   | { mode: "manual"; instructions: string }
-  | { mode: "redirect"; url: string };
+  // gatewayRef: the gateway's own id for what was started (Square's order id). Kept on the
+  // checkout by the server; never sent to the browser.
+  | { mode: "redirect"; url: string; gatewayRef?: string | null };
 
 export interface GatewayEnv {
   stripeSecretKey?: string | null;
+  squareAccessToken?: string | null;
+  squareLocationId?: string | null;
+  squareEnvironment?: string | null;   // "production" (default) or "sandbox"
+  squareVersion?: string | null;
   fetch?: typeof fetch;
   now?: () => number;   // milliseconds; injectable for tests
 }
@@ -110,8 +117,25 @@ const stripe: Adapter = async (checkout, site, _payment, siteUrl, env) => {
   return { mode: "redirect", url: String(data.url) };
 };
 
+// ---------------------------------------------------------------- square
+// One card payment on Square's hosted page, for exactly the checkout's total: the whole
+// commitment for the Founding offer, the first week for a regular plan. Square does not
+// charge the following weeks by itself; staff record those in Admin.
+const square: Adapter = async (checkout, site, _payment, siteUrl, env) => {
+  try {
+    const link = await createSquarePaymentLink(checkout, site, siteUrl, {
+      accessToken: env.squareAccessToken, locationId: env.squareLocationId,
+      environment: env.squareEnvironment, version: env.squareVersion, fetch: env.fetch,
+    });
+    return { mode: "redirect", url: link.url, gatewayRef: link.orderId };
+  } catch (e) {
+    if (e instanceof SquareError) throw new GatewayError(e.code, e.message);
+    throw e;
+  }
+};
+
 // ---------------------------------------------------------------- registry
-const ADAPTERS: Record<string, Adapter> = { manual, stripe };
+const ADAPTERS: Record<string, Adapter> = { manual, stripe, square };
 
 export function gatewayNames(): string[] { return Object.keys(ADAPTERS); }
 

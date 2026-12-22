@@ -15,7 +15,7 @@ Already done:
 
 - **Website live**: https://famesaready.com (also reachable at https://famesaready.netlify.app; `www.famesaready.com` forwards to it), built by Netlify from the `main` branch of the GitHub repository `FamesaReady/famesaready`. Every page was opened there at phone and desktop width, a test waitlist sign-up went through (and was removed), and the old page addresses redirect to the new pages.
 - **Supabase project created**: "FAMESA Ready", Canada (Central), address `https://nesuzpwxewpwiffzzlsy.supabase.co`. It now sits in the Supabase organization "FAMESA" (owner `anthony@famesa.catering`); the address, keys and data did not change with the move.
-- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0012`. That includes waitlist email verification (step 4a, tested with a real sign-up), the private Founding 24 spot count (step 4b) and the secret for the five-minute schedule.
+- **Database loaded** (step 1): all tables, rules, starting settings and the January 2027 menu, from files `0001` to `0017`. That includes waitlist email verification (step 4a, tested with a real sign-up), the private Founding 24 spot count (step 4b) and the secret for the five-minute schedule.
 - **Website connected** (step 3): `site/assets/js/config.js` holds the project address and its public key.
 - **Four server functions deployed** (step 4): `payments`, `payment-webhook`, `send-emails`, `waitlist`.
 - **Email sending set up**: the Resend key is saved as the `RESEND_API_KEY` function secret, and a real waitlist confirmation email arrived at `anthony@famesa.catering`.
@@ -197,15 +197,47 @@ Set in **Admin, Settings, Payment**:
 | --- | --- | --- |
 | `not_configured` | "Ordering opens shortly" and the waitlist | The default. |
 | `manual` | Order is saved, spot held for 24 hours, your payment instructions shown (for example e-Transfer) | You mark each order paid in Admin. The spot counts only once marked paid. |
+| `square` | Square's hosted card page | Card payments into your own Square account. Needs the Square values below. |
 | `stripe` | Stripe's hosted card page | Needs the two Stripe secrets and the webhook. Test in Stripe test mode first. |
 
 Any other gateway can be added as one adapter in `supabase/functions/_shared/gateways.ts` without touching the website or the database rules.
+
+### Connecting your Square account
+
+Card payments are taken on Square's own payment page and land in your Square balance like any other Square sale. The site never sees a card number. You need your Square login and the Supabase login. Allow about 15 minutes.
+
+1. Sign in at `developer.squareup.com` with your Square account. Create an application and name it, for example, `FAMESA Ready website`.
+2. Open the application, choose **Production** at the top, and open **Credentials**. Copy the **Access token**.
+3. Open **Webhooks, Subscriptions** (still on Production) and add a subscription:
+   - **URL**: the webhook address shown in Admin, Settings, Square account. For this project it is `https://nesuzpwxewpwiffzzlsy.supabase.co/functions/v1/payment-webhook`. It must be typed exactly, with no slash at the end.
+   - **Events**: tick `payment.created` and `payment.updated`.
+   - Save, then copy the subscription's **Signature key**.
+4. In Supabase, open **Edge Functions, Secrets** and add:
+
+   | Name | Value |
+   | --- | --- |
+   | `SQUARE_ACCESS_TOKEN` | the access token from point 2 |
+   | `SQUARE_WEBHOOK_SIGNATURE_KEY` | the signature key from point 3 |
+   | `SQUARE_LOCATION_ID` | optional. Only if you have more than one Square location and want a particular one. Without it, your main location is used. |
+
+5. In **Admin, Settings, Square account**, press **Check Square connection**. It should show your business name, CAD, card payments switched on, and both keys saved. It lists anything still missing.
+6. In **Admin, Settings, Payment gateway**, choose **Square (card)** and save. Checkout now sends customers to Square to pay.
+7. Place one real order yourself and pay by card. Within a minute it should show as paid in Admin, Payments, and the confirmation email should arrive. Refund yourself from the Square Dashboard afterwards.
+
+To rehearse without real money first: use the **Sandbox** access token and a Sandbox webhook subscription instead, and add the secret `SQUARE_ENVIRONMENT` with the value `sandbox`. Pay with one of Square's sandbox test cards. Remove `SQUARE_ENVIRONMENT` and swap in the Production values when you are done.
+
+What to know:
+
+- **One payment per order.** Founding 24 is charged in full. A regular plan is charged its first week. Square does not charge the following weeks by itself; record those in Admin, Customers, as with e-Transfer.
+- **Refunds** are made in the Square Dashboard. Admin lists any payment that needs one (Payments, "needs refund").
+- **Other Square sales are left alone.** Sales at the till or by invoice reach the same webhook and are ignored.
+- **Never paste the access token or signature key into a file in this repository, the website folder, an email or a chat.** They belong only in Supabase secrets.
 
 ## 8. Before opening checkout: one real test run
 
 These parts follow the published APIs and pass offline tests, but have not yet been run against live accounts:
 
-- A Stripe test-mode payment end to end, including the webhook.
+- A card payment end to end, including the webhook, through Square (or Stripe in test mode).
 - A real email through Resend, for each of the ten templates.
 - A real label printed on the Brother QL-800 with 62 mm tape.
 - Sign-in by emailed code on the real Supabase project.

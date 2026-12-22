@@ -16,6 +16,10 @@ const ANON = jwt.sign({ role: 'anon' }, SECRET);
 let testNow = process.env.TEST_NOW || '';
 const sent = [];   // sign-in codes "sent"
 const passwords = {};   // passwords set during a test run, by email
+const SQUARE_HOOK = 'https://example.supabase.co/functions/v1/payment-webhook';
+// What the Square connection check answers during a test run. POST /__test/square replaces it.
+let squareReply = { environment: 'production', access_token_set: false, location_id_set: false, webhook_key_set: false, webhook_url: SQUARE_HOOK, location: null,
+  problems: ['The Square access token (SQUARE_ACCESS_TOKEN) is not saved yet.', 'The Square webhook signature key (SQUARE_WEBHOOK_SIGNATURE_KEY) is not saved yet. Without it, paid orders are not confirmed.'], ready: false };
 const mail = [];   // waitlist verification emails "sent": { to, link }
 let mailerDown = false;
 
@@ -77,6 +81,12 @@ http.createServer(async (req, res) => {
     // Stub of the `payments` edge function. "test_card" imitates a hosted card page.
     if (p === '/functions/v1/payments') {
       const b = await body(req);
+      if (b.action === 'square_status') {   // stand-in for the staff-only Square connection check
+        const c = claimsOf(req);
+        const staff = c.email ? (await sql(`select 1 from staff where lower(email) = lower($1)`, [c.email])).length === 1 : false;
+        if (!staff) return send(res, 403, { ok: false, error: 'not_authorized' });
+        return send(res, 200, { ok: true, square: squareReply });
+      }
       const co = await rpc('get_checkout', { p_token: b.token }, { role: 'service_role', now: testNow });
       if (!co.ok || co.checkout.status !== 'open') return send(res, 400, { error: 'checkout_not_open' });
       const pay = (await sql(`select value from settings where key = 'payment'`))[0].value;
@@ -105,6 +115,7 @@ http.createServer(async (req, res) => {
       if (r.send) mail.push({ to: r.email, link: `${ORIGIN}/waitlist.html?confirm=${r.token}` });
       return send(res, 200, { ok: true, state: 'check_email' });
     }
+    if (p === '/__test/square') { squareReply = await body(req); return send(res, 200, { ok: true }); }
     if (p === '/__test/mail') return send(res, 200, mail);
     if (p === '/__test/mailer') { mailerDown = !!(await body(req)).down; return send(res, 200, { down: mailerDown }); }
     if (p === '/__test/now') { testNow = (await body(req)).now || ''; return send(res, 200, { now: testNow }); }

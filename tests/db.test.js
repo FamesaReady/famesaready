@@ -748,6 +748,41 @@ test('with Stripe the hold outlasts the hosted payment page (40 minutes or more)
   assert.ok(mins >= 40, 'hold is ' + mins + ' minutes');
 });
 
+test('Square: the hold outlasts the payment page, the saved Square order finds the checkout, and a Square payment confirms it', async () => {
+  await fresh();
+  await setSetting('payment', { gateway: 'square' });
+  const now = await at('2026-12-10 12:00:00');
+  const c = await rpc('create_checkout', { p: person() }, { now });
+  const token = c.checkout.token;
+  assert.equal(c.checkout.gateway, 'square');
+  const mins = (new Date(c.checkout.hold_expires_at) - new Date(now)) / 60000;
+  assert.ok(mins >= 40, 'hold is ' + mins + ' minutes');
+  // Only the server may link a checkout to a Square order, or look one up by it.
+  await assert.rejects(rpc('checkout_gateway_started', { p_token: token, p_gateway: 'square', p_ref: 'ORDER1' }), /permission denied/);
+  await assert.rejects(rpc('checkout_gateway_started', { p_token: token, p_gateway: 'square', p_ref: 'ORDER1' }, { email: 'someone@example.com' }), /permission denied/);
+  await assert.rejects(rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: 'ORDER1' }), /permission denied/);
+  await assert.rejects(rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: 'ORDER1' }, { email: 'someone@example.com' }), /permission denied/);
+  assert.equal(await rpc('checkout_gateway_started', { p_token: token, p_gateway: 'stripe', p_ref: 'ORDER1' }, SVC), false, 'another gateway cannot claim it');
+  assert.equal(await rpc('checkout_gateway_started', { p_token: token, p_gateway: 'square', p_ref: '  ' }, SVC), false);
+  assert.equal(await rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: 'ORDER1' }, SVC), null);
+  assert.equal(await rpc('checkout_gateway_started', { p_token: token, p_gateway: 'square', p_ref: 'ORDER1' }, SVC), true);
+  assert.equal(await rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: 'ORDER1' }, SVC), token);
+  assert.equal(await rpc('checkout_token_for_gateway_ref', { p_gateway: 'stripe', p_ref: 'ORDER1' }, SVC), null);
+  assert.equal(await rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: 'ORDER2' }, SVC), null);
+  assert.equal(await rpc('checkout_token_for_gateway_ref', { p_gateway: 'square', p_ref: '' }, SVC), null);
+  // The wrong amount is never accepted; the right one confirms the order once.
+  const args = { p_token: token, p_gateway: 'square', p_ref: 'SQPAY1' };
+  assert.equal((await rpc('confirm_payment', { ...args, p_amount_cents: 100 }, { ...SVC, now })).error, 'amount_mismatch');
+  const paid = await rpc('confirm_payment', { ...args, p_amount_cents: 64000, p_gateway_customer: 'SQCUST1' }, { ...SVC, now });
+  assert.equal(paid.ok, true);
+  assert.equal((await rpc('confirm_payment', { ...args, p_amount_cents: 64000 }, { ...SVC, now })).already, true);
+  assert.deepEqual(await sql(`select gateway, gateway_ref, amount_cents, status from payments`),
+    [{ gateway: 'square', gateway_ref: 'SQPAY1', amount_cents: 64000, status: 'paid' }]);
+  assert.deepEqual(await sql(`select gateway, gateway_customer_ref, gateway_subscription_ref from subscriptions`),
+    [{ gateway: 'square', gateway_customer_ref: 'SQCUST1', gateway_subscription_ref: null }]);
+  assert.equal(await rpc('checkout_gateway_started', { p_token: token, p_gateway: 'square', p_ref: 'ORDER9' }, SVC), false, 'a paid checkout is not relinked');
+});
+
 test('the guides email waits until every guide is written; failed emails can be requeued', async () => {
   await fresh();
   const now = await at('2026-12-10 12:00:00'), later = await at('2026-12-10 13:00:00');

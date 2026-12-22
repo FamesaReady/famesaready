@@ -770,7 +770,7 @@
       ["max_per_dish", "Most of one dish per order", "intnull", null, "Blank means up to the plan's meal count."],
       ["closing_reminder_hours", "Closing reminder: hours before the close", "int"] ] },
     { key: "payment", title: "Payment gateway", fields: [
-      ["gateway", "Gateway", "select", null, "Checkout stays closed while this is \"Not chosen yet\".", [["not_configured", "Not chosen yet (checkout closed)"], ["manual", "Manual: staff confirm each payment"], ["stripe", "Stripe (card)"]]],
+      ["gateway", "Gateway", "select", null, "Checkout stays closed while this is \"Not chosen yet\".", [["not_configured", "Not chosen yet (checkout closed)"], ["manual", "Manual: staff confirm each payment"], ["square", "Square (card)"], ["stripe", "Stripe (card)"]]],
       ["hold_minutes", "Card checkout: minutes a spot is held", "int"], ["manual_hold_hours", "Manual payment: hours a spot is held", "int"],
       ["manual_instructions", "Manual payment instructions shown to the customer", "textarea", "span-all"] ] },
     { key: "brand", title: "Brand and contact", fields: [
@@ -888,12 +888,47 @@
       h("h2", { text: "Plans and prices" }), h("div", { class: "cards" }, planForms),
       h("h2", { text: "Offer, dates and rules" })
     ].concat(SECTIONS.map((s) => settingsSection(s, st))).concat([
+      h("h2", { text: "Square account" }), squareCard(),
       h("h2", { text: "The three included guides" })
     ]).concat(guideForms).concat([
       h("h2", { text: "Staff" }),
       h("div", { class: "card" }, [h("ul", { class: "items" }, (st.staff || []).map((s) => h("li", { text: (s.name ? s.name + ", " : "") + s.email }))),
         h("p", { class: "small muted", text: "Staff are added in the database (table: staff)." })]),
       h("h2", { text: "Your sign-in password" }), passwordForm()
+    ]);
+  }
+
+  // Shows whether the owner's Square account is connected. The keys themselves live in Supabase
+  // (Edge Functions, Secrets) and are never shown here.
+  function squareCard() {
+    const out = h("div", { id: "square-status", "aria-live": "polite" });
+    const line = (label, value, ok) => h("li", {}, [h("b", { text: label + ": " }), value + " ", ok === undefined ? null : pill(ok ? "ok" : "to do", ok ? "pill--ok" : "pill--warn")]);
+    const check = btn("Check Square connection", async () => {
+      out.replaceChildren(h("p", { class: "small muted", text: "Asking Square..." }));
+      let sq = null;
+      try {
+        const r = await F.sb.functions.invoke("payments", { body: { action: "square_status" } });
+        if (!r.error && r.data && r.data.ok) sq = r.data.square;
+      } catch (e) { sq = null; }
+      if (!sq) { out.replaceChildren(h("div", { class: "callout callout--warn", role: "alert" }, h("p", { text: "Could not check Square just now. Sign in again and retry. If it keeps failing, the payments function may need to be deployed again." }))); return; }
+      const loc = sq.location;
+      out.replaceChildren(
+        h("ul", { class: "items" }, [
+          line("Mode", sq.environment === "sandbox" ? "Sandbox (test payments only, no real money)" : "Live"),
+          line("Access token", sq.access_token_set ? "saved" : "not saved", !!sq.access_token_set),
+          line("Webhook signature key", sq.webhook_key_set ? "saved" : "not saved", !!sq.webhook_key_set),
+          loc ? line("Square account", [loc.business_name, loc.name].filter(Boolean).join(", ") + " (" + (loc.currency || "?") + ")", loc.currency === "CAD" && loc.status === "ACTIVE") : null,
+          loc ? line("Card payments", loc.card_processing ? "switched on" : "not switched on", !!loc.card_processing) : null,
+          h("li", {}, [h("b", { text: "Webhook address to enter in Square: " }), h("code", { text: sq.webhook_url })])
+        ]),
+        sq.ready
+          ? h("div", { class: "callout callout--cream" }, h("p", { text: "Square is connected. Choose \"Square (card)\" as the gateway under Payment gateway to start taking card payments." }))
+          : h("div", { class: "callout callout--warn", role: "alert" }, [h("p", { text: "Square is not ready yet:" }), h("ul", { class: "items", id: "square-problems" }, sq.problems.map((x) => h("li", { text: x })))])
+      );
+    }, "btn--ghost");
+    return h("div", { class: "card", id: "square-card" }, [
+      h("p", { class: "small muted", text: "Card payments go through your own Square account, on Square's payment page. The money lands in your Square balance like any other Square sale. Your Square keys are saved in Supabase (Edge Functions, Secrets), never on this page. The setup guide lists the three values to save." }),
+      h("div", { class: "actions" }, check), out
     ]);
   }
 
